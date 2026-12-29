@@ -39,11 +39,23 @@
 
   .students-layer { position: absolute; top: 14%; left: 1.2%; width: 72%; max-height: 56%; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 8px 6px; z-index: 5; overflow-y: auto; padding: 2px; scrollbar-width: none; }
   .students-layer::-webkit-scrollbar { display: none; }
-  .student { position: relative; width: 96px; display: flex; flex-direction: column; align-items: center; transition: transform 0.15s; }
+  .student { position: relative; width: 96px; display: flex; flex-direction: column; align-items: center; transition: transform 0.15s, filter 0.2s; padding: 4px; border-radius: 10px; border: 2px solid transparent; }
   .student.attacking { animation: jumpAttack 0.65s ease; z-index: 12; }
   .student.hit { animation: shake 0.45s ease; }
+
+  .student.answered-correct {
+    background: rgba(34, 197, 94, 0.22);
+    border-color: #22c55e;
+    box-shadow: 0 0 0 2px rgba(34,197,94,.35), 0 0 18px rgba(34,197,94,.55);
+  }
+  .student.answered-wrong {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: #ef4444;
+    box-shadow: 0 0 0 2px rgba(239,68,68,.35), 0 0 18px rgba(239,68,68,.55);
+  }
   .student.answered-correct .name-tag { background: #bbf7d0; border-color: #16a34a; }
   .student.answered-wrong .name-tag { background: #fecaca; border-color: #dc2626; }
+
   .avatar-canvas { width: 64px; height: 88px; image-rendering: pixelated; filter: drop-shadow(2px 4px 0 rgba(0,0,0,.28)); }
   .name-row { display: flex; align-items: flex-start; gap: 4px; margin-top: -8px; justify-content: center; max-width: 100%; }
   .status-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 0 2px rgba(0,0,0,.5); flex-shrink: 0; margin-top: 4px; }
@@ -308,11 +320,12 @@
         <div class="lobby-actions">
           <button class="btn btn-primary" id="addPlayerBtn">+ Добавить игрока вручную</button>
           <button class="btn btn-success" id="startBattleBtn" disabled>▶ Начать битву</button>
+          <button class="btn btn-danger" id="clearPlayersBtn">🗑 Удалить всех игроков</button>
           <button class="btn" id="openQuestionEditorBtn">✏️ Редактор вопросов</button>
         </div>
         <div class="hint">
           <b>Как играть:</b> участники сканируют QR, вводят имя, выбирают персонажа, жмут «В бой». Ведущий запускает битву. Верные ответы «размораживают бюджет» (бьют босса), ошибки — снова его «замораживают».
-          <br><b>Смена игры</b> работает только до начала битвы.
+          <br><b>Подсветка:</b> ответившие игроки подсвечиваются до конца хода — зелёным (верно) или красным (неверно).
         </div>
       </div>
       <div class="qr-panel">
@@ -626,7 +639,6 @@ const GAMES = {
       defeat: 'Бюджет остался во льду! Праздника не будет!'
     },
     questions: [
-      // === ПЕРЕМЕШАННЫЕ 45 ВОПРОСОВ ===
       { q: "Какой предмет в школе чаще всего ассоциируется с «царицей наук»?", options: ["Физика", "Химия", "Математика", "Биология"], correct: 2, hint: "Математика — «царица наук»" },
       { q: "В каком году был впервые показан фильм «Ирония судьбы, или С лёгким паром!»?", options: ["1971", "1975", "1980", "1985"], correct: 1, hint: "Премьера — 31 декабря 1975 года" },
       { q: "Какой документ учитель заполняет каждый урок, отмечая отсутствующих?", options: ["Журнал", "Дневник", "Конспект", "Портфолио"], correct: 0, hint: "Классный журнал" },
@@ -1001,6 +1013,7 @@ function updateBossPhase() {
   }
 }
 
+// Облачко речи рядом с боссом на 2.5 секунды + обновление строки HUD
 function showBossSpeech(text) {
   if (!text) return;
   const el = document.getElementById('bossSpeech');
@@ -1185,6 +1198,17 @@ function addOrUpdatePlayer({ id, name, styleId }) {
 function removePlayer(id) {
   players = players.filter(p => p.id !== id);
   if (currentRound) currentRound.answered.delete(id);
+  renderLobbyPlayers();
+  syncLobbyBroadcast();
+  if (battleStarted) broadcastStateUpdate();
+}
+
+// НОВОЕ: удалить всех игроков
+function removeAllPlayers() {
+  if (players.length === 0) return;
+  if (!confirm('Удалить всех игроков из лобби?')) return;
+  players = [];
+  if (currentRound) currentRound.answered.clear();
   renderLobbyPlayers();
   syncLobbyBroadcast();
   if (battleStarted) broadcastStateUpdate();
@@ -1844,6 +1868,9 @@ document.getElementById('hostJoinConfirm').onclick = () => {
   document.getElementById('hostJoinOverlay').classList.add('hidden');
   syncLobbyBroadcast();
 };
+
+// НОВОЕ: кнопка «Удалить всех игроков»
+document.getElementById('clearPlayersBtn').onclick = removeAllPlayers;
 
 document.getElementById('openQuestionEditorBtn').onclick = openQuestionEditor;
 document.getElementById('questionEditorCancel').onclick = () => {
