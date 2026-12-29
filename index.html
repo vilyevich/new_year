@@ -1,0 +1,1933 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>❄️ Ледяная Королева HR • Новогодний тимбилдинг</title>
+<script src="https://unpkg.com/mqtt@5.3.5/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f172a; color: #f8fafc; height: 100%; overflow: hidden; }
+  .hidden { display: none !important; }
+  .btn { padding: 10px 16px; border-radius: 10px; border: 2px solid #475569; background: #1e293b; color: #f8fafc; font-weight: 700; font-size: 14px; cursor: pointer; transition: .12s; text-align: center; }
+  .btn:hover { background: #334155; }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: #2563eb; border-color: #60a5fa; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-success { background: #16a34a; border-color: #4ade80; color: #fff; }
+  .btn-success:hover { background: #15803d; }
+  .btn-danger { background: #dc2626; border-color: #f87171; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  input[type="text"], input[type="number"], select, textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 2px solid #475569; background: #0f172a; color: #f8fafc; font-size: 16px; font-weight: 600; outline: none; font-family: inherit; }
+  input:focus, select:focus, textarea:focus { border-color: #38bdf8; }
+  select { cursor: pointer; padding: 8px 10px; }
+
+  #roleOverlay { position: fixed; inset: 0; z-index: 500; background: radial-gradient(circle at top, #7f1d1d, #0f172a 75%); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .role-card { background: #0f172a; border: 2px solid #475569; border-radius: 18px; padding: 24px; width: min(520px, 96vw); text-align: center; box-shadow: 0 14px 0 rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 14px; }
+  .role-card h1 { color: #fef08a; font-size: 24px; }
+  .role-card p { color: #94a3b8; font-size: 14px; line-height: 1.4; }
+  .role-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+  .role-btns .btn { padding: 16px; font-size: 17px; }
+
+  #hostApp { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+  .topbar { height: 54px; background: #0f172a; border-bottom: 3px solid #475569; display: flex; align-items: center; justify-content: center; padding: 0 14px; flex-shrink: 0; }
+  .topbar-title { font-size: 24px; font-weight: 900; letter-spacing: 0.6px; color: #fef08a; background: #1e293b; padding: 6px 24px; border-radius: 12px; border: 2px solid #facc15; box-shadow: 0 4px 0 rgba(0,0,0,.45); text-align: center; white-space: nowrap; }
+
+  .game-container { position: relative; flex: 1; width: 100%; overflow: hidden; background: #0f172a var(--game-bg, url('bg.jpg')) center / cover no-repeat; }
+  #bgCanvas { display: none; }
+
+  .students-layer { position: absolute; top: 14%; left: 1.2%; width: 72%; max-height: 56%; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 8px 6px; z-index: 5; overflow-y: auto; padding: 2px; scrollbar-width: none; }
+  .students-layer::-webkit-scrollbar { display: none; }
+  .student { position: relative; width: 96px; display: flex; flex-direction: column; align-items: center; transition: transform 0.15s; }
+  .student.attacking { animation: jumpAttack 0.65s ease; z-index: 12; }
+  .student.hit { animation: shake 0.45s ease; }
+  .student.answered-correct .name-tag { background: #bbf7d0; border-color: #16a34a; }
+  .student.answered-wrong .name-tag { background: #fecaca; border-color: #dc2626; }
+  .avatar-canvas { width: 64px; height: 88px; image-rendering: pixelated; filter: drop-shadow(2px 4px 0 rgba(0,0,0,.28)); }
+  .name-row { display: flex; align-items: flex-start; gap: 4px; margin-top: -8px; justify-content: center; max-width: 100%; }
+  .status-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 0 2px rgba(0,0,0,.5); flex-shrink: 0; margin-top: 4px; }
+  .name-tag { background: rgba(255,255,255,.92); border: 1px solid #94a3b8; border-radius: 5px; padding: 2px 5px; font-size: 12px; font-weight: 700; color: #1e293b; white-space: normal; line-height: 1.15; text-align: center; max-width: 82px; overflow-wrap: break-word; word-break: break-word; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+
+  .boss-zone { position: absolute; right: 0.5%; bottom: 8%; width: 340px; height: 480px; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; }
+  .boss-canvas { width: 310px; height: 400px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(4px 8px 0 rgba(0,0,0,.3)); transition: filter 0.6s ease; }
+  .boss-zone.damaged .boss-canvas { animation: bossHit 0.4s ease; }
+  .boss-zone.healed .boss-canvas { animation: bossHeal 0.4s ease; }
+
+  .boss-bubble {
+    position: absolute;
+    right: 340px;
+    bottom: 300px;
+    max-width: 320px;
+    min-width: 160px;
+    background: #fff;
+    color: #0f172a;
+    border: 3px solid #0f172a;
+    border-radius: 18px;
+    padding: 12px 16px;
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.25;
+    text-align: center;
+    box-shadow: 0 6px 0 rgba(0,0,0,.35);
+    z-index: 30;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(8px) scale(0.95);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  .boss-bubble.show { opacity: 1; transform: translateY(0) scale(1); }
+  .boss-bubble::after {
+    content: '';
+    position: absolute;
+    right: -14px;
+    bottom: 24px;
+    width: 0;
+    height: 0;
+    border-left: 16px solid #0f172a;
+    border-top: 10px solid transparent;
+    border-bottom: 10px solid transparent;
+  }
+  .boss-bubble::before {
+    content: '';
+    position: absolute;
+    right: -10px;
+    bottom: 27px;
+    width: 0;
+    height: 0;
+    border-left: 14px solid #fff;
+    border-top: 8px solid transparent;
+    border-bottom: 8px solid transparent;
+    z-index: 1;
+  }
+
+  .hp-box { position: absolute; top: 12px; right: 16px; width: 240px; background: #083344; border: 3px solid #94a3b8; border-radius: 8px; padding: 6px 10px; color: #fff; z-index: 15; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  .hp-title { font-size: 18px; font-weight: 900; letter-spacing: 1px; text-align: center; text-shadow: 2px 2px 0 #000; margin-bottom: 4px; }
+  .hp-bar-bg { width: 100%; height: 15px; background: #042f2e; border: 2px solid #000; overflow: hidden; }
+  .hp-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #4ade80); transition: width 0.35s ease; }
+  .hp-bar-fill.low { background: linear-gradient(90deg, #dc2626, #f87171); }
+  .floating-layer { position: absolute; inset: 0; pointer-events: none; z-index: 18; }
+  .dmg-text { position: absolute; font-size: 32px; font-weight: 900; color: #fff; text-shadow: 3px 3px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; animation: floatUp 1.15s forwards; pointer-events: none; white-space: nowrap; }
+  .dmg-heal { color: #4ade80; }
+  .hud-bottom { position: absolute; bottom: 12px; left: 14px; right: 245px; background: rgba(15,23,42,.94); border: 2px solid #64748b; border-radius: 14px; padding: 12px 16px; color: #f8fafc; z-index: 20; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 0 rgba(0,0,0,.45); }
+  .question-header { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #94a3b8; gap: 10px; flex-wrap: wrap; }
+  .hud-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hud-btn { background: #334155; color: #e2e8f0; border: 1px solid #64748b; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .hud-btn:hover { background: #475569; }
+  .question-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .question-text { font-size: 19px; font-weight: 800; color: #fef08a; line-height: 1.25; flex: 1; }
+  .timer-display { font-size: 22px; font-weight: 900; color: #facc15; font-family: monospace; white-space: nowrap; padding: 4px 10px; background: rgba(0,0,0,.4); border-radius: 8px; border: 2px solid #facc15; }
+  .timer-display.timer-danger { color: #f87171; border-color: #f87171; animation: timerPulse 0.6s infinite; }
+  .timer-display.timer-off { opacity: 0.4; border-color: #475569; color: #64748b; }
+  .answers-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .answer-card { background: #1e293b; border: 2px solid #475569; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-weight: 700; color: #e2e8f0; display: flex; align-items: center; gap: 8px; }
+  .answer-card .opt-letter { background: #334155; color: #38bdf8; width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 900; flex-shrink: 0; }
+  .answer-card.revealed-correct { background: #14532d; border-color: #4ade80; color: #bbf7d0; }
+  .answer-card.revealed-correct .opt-letter { background: #16a34a; color: #fff; }
+  .routine-btn { position: absolute; right: 28px; bottom: 22px; background: #f8fafc; color: #1e293b; border: 2px solid #94a3b8; border-radius: 10px; padding: 11px 20px; font-size: 15px; font-weight: 800; cursor: pointer; z-index: 25; box-shadow: 0 4px 0 #64748b; }
+  .routine-btn:hover { background: #e2e8f0; }
+  .routine-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #64748b; }
+
+  .overlay { position: fixed; inset: 0; z-index: 200; background: rgba(15,23,42,.86); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .card { background: #0f172a; border: 2px solid #475569; border-radius: 16px; padding: 20px 24px; color: #e2e8f0; width: min(960px, 96vw); box-shadow: 0 12px 0 rgba(0,0,0,.45); max-height: 94vh; overflow-y: auto; }
+  .card h1 { font-size: 25px; color: #fef08a; margin-bottom: 4px; }
+  .card h2 { font-size: 20px; color: #fef08a; margin-bottom: 8px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 14px; }
+  .lobby-grid { display: grid; grid-template-columns: 1fr 280px; gap: 18px; }
+  @media (max-width: 780px) { .lobby-grid { grid-template-columns: 1fr; } }
+  .room-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .room-code { font-family: monospace; font-size: 28px; font-weight: 900; letter-spacing: 5px; color: #facc15; background: #1e293b; border: 2px dashed #64748b; border-radius: 8px; padding: 2px 12px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 12px; background: #1e293b; border: 1px solid #475569; color: #7dd3fc; }
+  .badge.ok { color: #4ade80; border-color: #166534; }
+  .badge.warn { color: #fca5a5; border-color: #7f1d1d; }
+  .settings-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 14px; background: #1e293b; padding: 10px; border-radius: 10px; border: 1px solid #334155; }
+  .settings-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #94a3b8; }
+  .settings-grid input, .settings-grid select { padding: 6px 8px; font-size: 14px; }
+  .settings-grid-wide { grid-template-columns: 1fr 1fr; }
+  .lobby-players { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; min-height: 60px; max-height: 155px; overflow-y: auto; padding: 6px; border: 1px dashed #334155; border-radius: 10px; }
+  .lobby-empty { color: #64748b; font-size: 13px; padding: 10px; }
+  .lobby-chip { display: flex; align-items: center; gap: 6px; background: #1e293b; border: 1px solid #475569; border-radius: 20px; padding: 4px 10px 4px 6px; font-weight: 600; font-size: 13px; max-width: 180px; }
+  .lobby-chip span { white-space: normal; line-height: 1.15; overflow-wrap: break-word; word-break: break-word; text-align: left; }
+  .chip-avatar { width: 20px; height: 28px; image-rendering: pixelated; }
+  .chip-remove { background: transparent; border: none; color: #94a3b8; cursor: pointer; font-size: 13px; padding: 0 2px; }
+  .chip-remove:hover { color: #f87171; }
+  .lobby-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .hint { font-size: 12px; color: #64748b; margin-top: 12px; line-height: 1.45; }
+  .qr-panel { background: #1e293b; border: 2px solid #475569; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .qr-title { font-size: 13px; font-weight: 800; color: #facc15; letter-spacing: .4px; }
+  .qr-frame { width: 210px; height: 210px; background: #fff; border-radius: 10px; padding: 6px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .qr-frame svg, .qr-frame img { width: 100%; height: 100%; display: block; }
+  .qr-url-input { width: 100%; font-size: 11px; padding: 5px 7px; margin-top: 4px; background: #0f172a; border: 1px solid #475569; color: #cbd5e1; border-radius: 6px; user-select: text; }
+  .qr-fs-card { background: #fff; border-radius: 24px; padding: 26px 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.65); max-width: 96vw; }
+  .qr-fs-title { font-size: 28px; font-weight: 900; color: #0f172a; text-align: center; }
+  .qr-fs-sub { font-size: 17px; color: #334155; font-weight: 600; text-align: center; }
+  .qr-fs-frame { width: min(68vmin, 440px); height: min(68vmin, 440px); background: #fff; display: flex; align-items: center; justify-content: center; padding: 8px; }
+  .qr-fs-frame svg, .qr-fs-frame img { width: 100%; height: 100%; }
+  .qr-fs-code { font-family: monospace; font-size: 40px; font-weight: 900; letter-spacing: 10px; color: #0f172a; background: #fef08a; padding: 4px 22px; border-radius: 12px; }
+
+  .avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+  .avatar-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; border: 2px solid #334155; background: #1e293b; cursor: pointer; transition: .15s; }
+  .avatar-cell:hover { border-color: #38bdf8; transform: translateY(-2px); }
+  .avatar-cell.selected { border-color: #facc15; background: #3f3f1a; box-shadow: 0 0 0 2px rgba(250,204,21,.35); }
+  .avatar-cell.taken { opacity: .32; cursor: not-allowed; filter: grayscale(.85); }
+  .avatar-cell.taken:hover { transform: none; border-color: #334155; }
+  .avatar-cell canvas { width: 32px; height: 44px; image-rendering: pixelated; }
+  .avatar-label { font-size: 11px; color: #cbd5e1; font-weight: 700; }
+
+  .results-table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 14px; }
+  .results-table th, .results-table td { border-bottom: 1px solid #334155; padding: 8px 10px; text-align: center; }
+  .results-table th { background: #1e293b; color: #94a3b8; font-size: 12px; text-transform: uppercase; }
+  .results-table td:first-child { font-weight: 900; color: #facc15; }
+  .results-player-cell { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 180px; margin: 0 auto; }
+  .results-player-cell span { white-space: normal; line-height: 1.15; overflow-wrap: break-word; word-break: break-word; text-align: left; }
+
+  #clientApp { position: fixed; inset: 0; z-index: 300; overflow-y: auto; background: radial-gradient(circle at top, #7f1d1d, #0f172a 75%); display: flex; flex-direction: column; align-items: center; padding: 14px; }
+  .mobile-box { width: min(440px, 100%); background: #0f172a; border: 2px solid #475569; border-radius: 16px; padding: 16px; color: #f8fafc; box-shadow: 0 10px 0 rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 10px; }
+  .mobile-header { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #94a3b8; border-bottom: 1px solid #1e293b; padding-bottom: 8px; gap: 8px; }
+  .mobile-hp-box { background: #083344; border: 2px solid #64748b; border-radius: 8px; padding: 6px 10px; }
+  .mobile-stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #1e293b; border-radius: 10px; padding: 8px; text-align: center; font-size: 11px; color: #94a3b8; }
+  .mobile-stats-bar b { display: block; font-size: 15px; color: #f8fafc; margin-top: 2px; }
+  .mobile-stats-bar .c-good b { color: #4ade80; }
+  .mobile-stats-bar .c-bad b { color: #f87171; }
+  .mobile-q-text { font-size: 18px; font-weight: 800; color: #fef08a; line-height: 1.3; padding: 8px 4px; }
+  .mobile-timer { text-align: center; font-size: 16px; font-weight: 900; color: #facc15; font-family: monospace; min-height: 22px; }
+  .mobile-timer.timer-danger { color: #f87171; animation: timerPulse 0.6s infinite; }
+  .mobile-timer.timer-off { opacity: 0.35; }
+  .mobile-answers { display: flex; flex-direction: column; gap: 9px; }
+  .mobile-ans-btn { width: 100%; padding: 14px 14px; border-radius: 10px; border: 2px solid #64748b; background: #1e293b; color: #fff; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: .12s; }
+  .mobile-ans-btn:active { transform: scale(0.99); }
+  .mobile-ans-btn .letter { width: 28px; height: 28px; border-radius: 6px; background: #334155; color: #38bdf8; display: flex; align-items: center; justify-content: center; font-weight: 900; flex-shrink: 0; }
+  .mobile-ans-btn.correct { background: #14532d; border-color: #4ade80; color: #bbf7d0; }
+  .mobile-ans-btn.wrong { background: #7f1d1d; border-color: #f87171; color: #fecaca; }
+  .mobile-ans-btn.dimmed { opacity: 0.45; }
+  .mobile-feedback { padding: 12px; border-radius: 10px; font-weight: 800; text-align: center; font-size: 16px; }
+  .mobile-feedback.ok { background: #14532d; color: #86efac; border: 2px solid #22c55e; }
+  .mobile-feedback.err { background: #7f1d1d; color: #fca5a5; border: 2px solid #ef4444; }
+  .mobile-note { font-size: 13px; color: #fca5a5; text-align: center; min-height: 18px; }
+  .client-big-avatar { width: 76px; height: 104px; image-rendering: pixelated; align-self: center; filter: drop-shadow(2px 4px 0 rgba(0,0,0,.4)); }
+  .code-input-wrap { display: flex; gap: 8px; align-items: center; }
+  .code-input-wrap input { text-transform: uppercase; letter-spacing: 6px; font-family: monospace; font-size: 22px; text-align: center; }
+
+  .qe-textarea { width: 100%; height: 380px; padding: 10px; font-family: monospace; font-size: 12px; background: #0f172a; color: #f8fafc; border: 2px solid #475569; border-radius: 8px; resize: vertical; line-height: 1.4; }
+  .qe-note { color: #fca5a5; margin-top: 8px; font-size: 13px; min-height: 18px; }
+  .qe-note.ok { color: #86efac; }
+
+  @keyframes floatUp { 0% { opacity: 1; transform: translateY(0) scale(0.8); } 30% { transform: translateY(-18px) scale(1.15); } 100% { opacity: 0; transform: translateY(-68px) scale(1); } }
+  @keyframes jumpAttack { 0% { transform: translate(0,0) scale(1); } 35% { transform: translate(140px,-38px) scale(1.25); } 70% { transform: translate(170px,-15px) scale(1.1); } 100% { transform: translate(0,0) scale(1); } }
+  @keyframes bossHit { 0%,100% { transform: translateX(0); filter: brightness(1); } 30% { transform: translateX(15px); filter: brightness(2) sepia(1) hue-rotate(-50deg); } 65% { transform: translateX(-10px); } }
+  @keyframes bossHeal { 0%,100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.06); filter: brightness(1.4) drop-shadow(0 0 12px #4ade80); } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+  @keyframes timerPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+</style>
+</head>
+<body>
+
+<!-- ================= ВЫБОР РОЛИ ================= -->
+<div id="roleOverlay">
+  <div class="role-card">
+    <h1>❄️ Ледяная Королева HR</h1>
+    <p id="roleSubtitle">Новогодний тимбилдинг • Для педагогов</p>
+    <div class="role-btns">
+      <button class="btn btn-primary" id="roleTeacherBtn">🖥️ Я ВЕДУЩИЙ (проектор / доска)</button>
+      <button class="btn btn-success" id="roleStudentBtn">📱 Я УЧАСТНИК — войти в игру</button>
+    </div>
+    <p style="font-size:12px;color:#64748b">Ведущий создаёт комнату, запускает битву. Участники вводят код, имя и выбирают персонажа. Верные ответы «размораживают бюджет», ошибки — снова его «замораживают».</p>
+  </div>
+</div>
+
+<!-- ================= ХОСТ ================= -->
+<div id="hostApp" class="hidden">
+  <div class="topbar">
+    <div class="topbar-title" id="topbarTitle">Ледяная Королева HR • Новый год</div>
+  </div>
+  <div class="game-container" id="gameContainer">
+    <canvas id="bgCanvas"></canvas>
+    <div class="hp-box">
+      <div class="hp-title" id="hpText">HP 1000 / 1000</div>
+      <div class="hp-bar-bg"><div class="hp-bar-fill" id="hpFill" style="width:100%"></div></div>
+    </div>
+    <div class="students-layer" id="studentsLayer"></div>
+    <div class="boss-zone" id="bossZone">
+      <div class="boss-bubble" id="bossBubble"></div>
+      <img class="boss-canvas" id="bossImg" src="boss.png" alt="Босс">
+    </div>
+    <div class="floating-layer" id="floatingLayer"></div>
+    <div class="hud-bottom">
+      <div class="question-header">
+        <span id="bossSpeech">Ждём ответов участников…</span>
+        <div class="hud-right">
+          <span id="answeredCounter">Ответили: 0 / 0</span>
+          <span id="roundCounter">Раунд: 0</span>
+          <button class="hud-btn" id="openLobbyBtn">👥 Лобби (0)</button>
+          <button class="hud-btn" id="showQrHudBtn">📱 QR / Код</button>
+          <button class="hud-btn" id="finishEarlyBtn">🏁 Итоги</button>
+          <button class="hud-btn" id="soundToggleBtn" onclick="toggleSound()">🔊 Звук</button>
+        </div>
+      </div>
+      <div class="question-row">
+        <div class="question-text" id="questionText">Нажмите «Начать битву» в лобби…</div>
+        <div class="timer-display timer-off" id="timerDisplay">⏱ —</div>
+      </div>
+      <div class="answers-row" id="answersRow"></div>
+    </div>
+    <button class="routine-btn" id="routineBtn">Следующий вопрос ▶</button>
+  </div>
+</div>
+
+<!-- ================= ЛОББИ ================= -->
+<div class="overlay hidden" id="lobbyOverlay">
+  <div class="card">
+    <h1 id="lobbyTitle">❄️ Ледяная Королева HR</h1>
+    <p class="sub" id="lobbySubtitle">Новогодний тимбилдинг • Для педагогов</p>
+    <div class="lobby-grid">
+      <div>
+        <div class="room-row">
+          <span>Код комнаты:</span>
+          <span class="room-code" id="roomCodeDisplay">----</span>
+          <span class="badge" id="hostNetBadge">подключение…</span>
+        </div>
+
+        <div class="settings-grid settings-grid-wide">
+          <label>🎮 Игра (тема)
+            <select id="cfgGame">
+              <option value="hr">❄️ Ледяная Королева HR — тимбилдинг педагогов</option>
+            </select>
+          </label>
+          <label>⏱ Время на ответ, сек (0 = без таймера)
+            <input type="number" id="cfgTimer" value="30" min="0" max="300">
+          </label>
+        </div>
+
+        <div class="settings-grid">
+          <label>HP босса<input type="number" id="cfgMaxHp" value="1000" min="100" max="10000" step="50"></label>
+          <label>Урон (−HP)<input type="number" id="cfgDmg" value="25" min="5" max="200" step="5"></label>
+          <label>Лечение (+HP)<input type="number" id="cfgHeal" value="15" min="1" max="200" step="5"></label>
+        </div>
+
+        <div class="lobby-players" id="lobbyPlayers"></div>
+        <div class="lobby-actions">
+          <button class="btn btn-primary" id="addPlayerBtn">+ Добавить игрока вручную</button>
+          <button class="btn btn-success" id="startBattleBtn" disabled>▶ Начать битву</button>
+          <button class="btn" id="openQuestionEditorBtn">✏️ Редактор вопросов</button>
+        </div>
+        <div class="hint">
+          <b>Как играть:</b> участники сканируют QR, вводят имя, выбирают персонажа, жмут «В бой». Ведущий запускает битву. Верные ответы «размораживают бюджет» (бьют босса), ошибки — снова его «замораживают».
+          <br><b>Смена игры</b> работает только до начала битвы.
+        </div>
+      </div>
+      <div class="qr-panel">
+        <div class="qr-title">📱 QR + КОД КОМНАТЫ</div>
+        <div class="qr-frame" id="qrFrame"></div>
+        <div class="room-code" id="qrRoomCaption">----</div>
+        <button class="btn btn-primary" id="showBigQrBtn" style="width:100%">🔍 Крупный QR / Код</button>
+        <button class="btn" id="copyLinkBtn" style="width:100%">📋 Копировать ссылку</button>
+        <div style="font-size:10px;color:#64748b;text-align:left;width:100%;margin-top:4px">Публичная ссылка (GitHub Pages):</div>
+        <input type="text" class="qr-url-input" id="qrUrlInput" placeholder="https://ваш-логин.github.io/репозиторий/">
+        <button class="btn" id="qrRegenBtn" style="width:100%;padding:6px;font-size:12px">↻ Обновить QR</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= РЕДАКТОР ВОПРОСОВ ================= -->
+<div class="overlay hidden" id="questionEditorOverlay" style="z-index:280">
+  <div class="card" style="width:min(820px,96vw)">
+    <h2>✏️ Редактор вопросов — <span id="qeGameName">Ледяная Королева HR</span></h2>
+    <p class="sub">Формат JSON: массив объектов <code style="color:#7dd3fc">{ q, options: [4 шт.], correct: 0–3, hint }</code>. Сохранение в браузере (localStorage) — действует только на этом компьютере. После сохранения вопросы применятся со следующего раунда.</p>
+    <textarea id="questionEditorText" class="qe-textarea" spellcheck="false"></textarea>
+    <div class="qe-note" id="questionEditorNote"></div>
+    <div style="display:flex;gap:10px;justify-content:space-between;margin-top:10px;flex-wrap:wrap">
+      <button class="btn" id="questionEditorReset">↻ Сбросить к стандарту</button>
+      <div style="display:flex;gap:10px">
+        <button class="btn" id="questionEditorCancel">Отмена</button>
+        <button class="btn btn-success" id="questionEditorSave">💾 Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= РУЧНОЕ ДОБАВЛЕНИЕ ================= -->
+<div class="overlay hidden" id="hostJoinOverlay" style="z-index:250">
+  <div class="card" style="width:min(480px,94vw)">
+    <h2>Добавить игрока</h2>
+    <input type="text" id="hostJoinName" maxlength="28" placeholder="Имя и фамилия">
+    <div class="avatar-grid" id="hostJoinGrid"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn" id="hostJoinCancel">Отмена</button>
+      <button class="btn btn-success" id="hostJoinConfirm">Добавить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= КРУПНЫЙ QR ================= -->
+<div class="overlay hidden" id="qrFullscreen" style="z-index:400;background:rgba(15,23,42,.96)">
+  <div class="qr-fs-card">
+    <div class="qr-fs-title" id="qrFsTitle">❄️ Ледяная Королева HR</div>
+    <div class="qr-fs-sub">📱 Отсканируйте QR или введите код комнаты вручную</div>
+    <div class="qr-fs-frame" id="qrFsFrame"></div>
+    <div class="qr-fs-sub">КОД КОМНАТЫ:</div>
+    <div class="qr-fs-code" id="qrFsCode">----</div>
+    <button class="btn btn-danger" id="qrFsClose">✕ Закрыть</button>
+  </div>
+</div>
+
+<!-- ================= ИТОГИ ================= -->
+<div class="overlay hidden" id="resultsOverlay" style="z-index:350">
+  <div class="card" style="width:min(960px,96vw)">
+    <h1 id="resultsTitle">🎉 Итоги битвы</h1>
+    <p class="sub" id="resultsSubtitle"></p>
+    <table class="results-table">
+      <thead>
+        <tr>
+          <th>#</th><th>Игрок</th><th>Верных</th><th>Ошибок</th>
+          <th>Снял HP (XP)</th><th>Добавил HP</th><th>Точность</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn btn-primary" id="backToLobbyBtn">👥 В лобби</button>
+      <button class="btn btn-success" id="restartBattleBtn">⚔️ Реванш</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ЭКРАН УЧЕНИКА ================= -->
+<div id="clientApp" class="hidden">
+  <div class="mobile-box">
+    <div id="clientJoinView">
+      <h2 style="color:#fef08a;margin-bottom:6px">Присоединение к битве</h2>
+      <div class="mobile-header">
+        <span>Комната: <b id="clientHeaderCode" style="color:#facc15;font-family:monospace">----</b></span>
+        <span class="badge" id="clientNetBadge">подключение…</span>
+      </div>
+      <div style="margin-top:8px" id="clientCodeRow">
+        <label style="font-size:12px;color:#94a3b8">Код комнаты (5 букв/цифр):</label>
+        <div class="code-input-wrap"><input type="text" id="clientRoomCodeInput" maxlength="5" placeholder="ABCDE"></div>
+      </div>
+      <div>
+        <label style="font-size:12px;color:#94a3b8">Ваше имя:</label>
+        <input type="text" id="clientNameInput" maxlength="28" placeholder="Например: Анна Петровна">
+      </div>
+      <div style="font-size:12px;color:#94a3b8;margin-top:4px">Выберите персонажа:</div>
+      <div class="avatar-grid" id="clientAvatarGrid"></div>
+      <button class="btn btn-success" id="clientJoinBtn" style="width:100%;padding:14px;font-size:17px">⚔️ В бой!</button>
+      <div class="mobile-note" id="clientJoinNote"></div>
+    </div>
+
+    <div id="clientWaitView" class="hidden" style="text-align:center">
+      <canvas id="clientWaitAvatar" class="client-big-avatar" width="16" height="22"></canvas>
+      <h2 id="clientHello" style="color:#fef08a">Вы в отряде!</h2>
+      <p id="clientWaitText" style="color:#94a3b8;margin-top:6px">Отправляем заявку ведущему…</p>
+      <div class="badge" id="clientNetBadge2" style="margin-top:8px">подключение…</div>
+      <div style="margin-top:12px">
+        <button class="btn" id="clientRetryBtn" style="font-size:13px;padding:8px 14px">↻ Повторить отправку</button>
+      </div>
+    </div>
+
+    <div id="clientBattleView" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+      <div class="mobile-header">
+        <span>⚔️ <b id="clientPlayerLabel">Игрок</b></span>
+        <span class="badge" id="clientNetBadge3">онлайн</span>
+      </div>
+      <div class="mobile-hp-box">
+        <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;margin-bottom:4px">
+          <span id="clientBossLabel">БОСС</span><span id="clientBossHpText">1000 / 1000</span>
+        </div>
+        <div class="hp-bar-bg"><div class="hp-bar-fill" id="clientHpFill" style="width:100%"></div></div>
+      </div>
+      <div class="mobile-stats-bar">
+        <div class="c-good">Верных<b id="stCorrect">0</b></div>
+        <div class="c-bad">Ошибок<b id="stWrong">0</b></div>
+        <div>Снял HP<b id="stDealt" style="color:#4ade80">0</b></div>
+        <div>Добавил<b id="stAdded" style="color:#f87171">0</b></div>
+      </div>
+      <div id="clientQuestionBox">
+        <div class="mobile-q-text" id="clientQuestionText">Ожидание вопроса…</div>
+        <div class="mobile-timer timer-off" id="clientTimerBox">⏱ —</div>
+        <div class="mobile-answers" id="clientAnswers"></div>
+        <div class="mobile-feedback hidden" id="clientFeedback"></div>
+      </div>
+      <div id="clientGameOverBox" class="hidden" style="text-align:center;padding:12px;background:#1e293b;border-radius:10px">
+        <h2 style="color:#fef08a">Битва завершена!</h2>
+        <p id="clientFinalLine" style="margin:8px 0;font-size:15px"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 0. ЗВУК
+// ============================================================
+let audioCtx = null;
+let soundMuted = false;
+const MASTER_VOLUME = 0.35;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+document.addEventListener('pointerdown', () => getAudioCtx(), { passive: true });
+
+function toggleSound() {
+  soundMuted = !soundMuted;
+  const btn = document.getElementById('soundToggleBtn');
+  if (btn) btn.textContent = soundMuted ? '🔇 Без звука' : '🔊 Звук';
+}
+
+function playAttackSound() {
+  if (soundMuted) return;
+  const ctx = getAudioCtx(); if (!ctx) return;
+  const now = ctx.currentTime;
+  const bufferSize = Math.floor(ctx.sampleRate * 0.14);
+  const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+  const noise = ctx.createBufferSource(); noise.buffer = noiseBuffer;
+  const nf = ctx.createBiquadFilter(); nf.type = 'bandpass';
+  nf.frequency.setValueAtTime(1800, now); nf.frequency.exponentialRampToValueAtTime(300, now + 0.14); nf.Q.value = 1.2;
+  const ng = ctx.createGain(); ng.gain.setValueAtTime(MASTER_VOLUME, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+  noise.connect(nf); nf.connect(ng); ng.connect(ctx.destination); noise.start(now);
+  const thump = ctx.createOscillator(); const tg = ctx.createGain();
+  thump.type = 'triangle'; thump.frequency.setValueAtTime(220, now); thump.frequency.exponentialRampToValueAtTime(45, now + 0.18);
+  tg.gain.setValueAtTime(MASTER_VOLUME * 1.1, now); tg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+  thump.connect(tg); tg.connect(ctx.destination); thump.start(now); thump.stop(now + 0.21);
+  const blip = ctx.createOscillator(); const bg = ctx.createGain();
+  blip.type = 'square'; blip.frequency.setValueAtTime(520, now + 0.03); blip.frequency.exponentialRampToValueAtTime(130, now + 0.16);
+  bg.gain.setValueAtTime(MASTER_VOLUME * 0.5, now + 0.03); bg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+  blip.connect(bg); bg.connect(ctx.destination); blip.start(now + 0.03); blip.stop(now + 0.17);
+}
+
+function playBossHealSound() {
+  if (soundMuted) return;
+  const ctx = getAudioCtx(); if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator(); const gain = ctx.createGain();
+  osc.type = 'sawtooth'; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(460, now + 0.28);
+  const lfo = ctx.createOscillator(); const lfoGain = ctx.createGain();
+  lfo.frequency.value = 18; lfoGain.gain.value = 25; lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+  lfo.start(now); lfo.stop(now + 0.32);
+  const filter = ctx.createBiquadFilter(); filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(500, now); filter.frequency.exponentialRampToValueAtTime(1800, now + 0.28);
+  gain.gain.setValueAtTime(0.001, now); gain.gain.linearRampToValueAtTime(MASTER_VOLUME * 0.9, now + 0.06); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+  osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination); osc.start(now); osc.stop(now + 0.33);
+}
+
+function playVictorySound() {
+  if (soundMuted) return;
+  const ctx = getAudioCtx(); if (!ctx) return;
+  const now = ctx.currentTime;
+  const bufferSize = Math.floor(ctx.sampleRate * 0.45);
+  const nb = ctx.createBuffer(1, bufferSize, ctx.sampleRate); const d = nb.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2);
+  const noise = ctx.createBufferSource(); noise.buffer = nb;
+  const nf = ctx.createBiquadFilter(); nf.type = 'lowpass';
+  nf.frequency.setValueAtTime(1200, now); nf.frequency.exponentialRampToValueAtTime(80, now + 0.45);
+  const ng = ctx.createGain(); ng.gain.setValueAtTime(MASTER_VOLUME, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+  noise.connect(nf); nf.connect(ng); ng.connect(ctx.destination); noise.start(now);
+  [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+    const t = now + 0.18 + i * 0.11;
+    const osc = ctx.createOscillator(); const g = ctx.createGain();
+    osc.type = 'square'; osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(MASTER_VOLUME * 0.55, t); g.gain.exponentialRampToValueAtTime(0.001, t + (i === 3 ? 0.35 : 0.12));
+    osc.connect(g); g.connect(ctx.destination); osc.start(t); osc.stop(t + (i === 3 ? 0.36 : 0.13));
+  });
+}
+
+function playJoinSound() {
+  if (soundMuted) return;
+  const ctx = getAudioCtx(); if (!ctx) return;
+  const now = ctx.currentTime;
+  [660, 880].forEach((freq, i) => {
+    const t = now + i * 0.08;
+    const osc = ctx.createOscillator(); const g = ctx.createGain();
+    osc.type = 'square'; osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(MASTER_VOLUME * 0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.connect(g); g.connect(ctx.destination); osc.start(t); osc.stop(t + 0.1);
+  });
+}
+
+function playClientFeedbackSound(isCorrect) {
+  if (soundMuted) return;
+  const ctx = getAudioCtx(); if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator(); const g = ctx.createGain();
+  osc.type = isCorrect ? 'triangle' : 'sawtooth';
+  osc.frequency.setValueAtTime(isCorrect ? 600 : 220, now);
+  if (isCorrect) osc.frequency.exponentialRampToValueAtTime(900, now + 0.12);
+  else osc.frequency.exponentialRampToValueAtTime(130, now + 0.18);
+  g.gain.setValueAtTime(MASTER_VOLUME * 0.7, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+  osc.connect(g); g.connect(ctx.destination); osc.start(now); osc.stop(now + 0.21);
+}
+
+// ============================================================
+// 1. ПЕРСОНАЖИ
+// ============================================================
+const AVATAR_STYLES = [
+  { id:'knight',   name:'Рыцарь',    skin:'#fcd34d', hair:'#94a3b8', shirt:'#2563eb', pants:'#1e3a8a', acc:'helmet' },
+  { id:'mage',     name:'Маг',       skin:'#fde68a', hair:'#c4b5fd', shirt:'#7c3aed', pants:'#4c1d95', acc:'wizardHat' },
+  { id:'archer',   name:'Лучник',    skin:'#f5d0a9', hair:'#166534', shirt:'#16a34a', pants:'#14532d', acc:'hood' },
+  { id:'healer',   name:'Лекарь',    skin:'#fde68a', hair:'#f59e0b', shirt:'#f8fafc', pants:'#64748b', acc:'cross' },
+  { id:'warrior',  name:'Воин',      skin:'#fcd34d', hair:'#7c2d12', shirt:'#dc2626', pants:'#7f1d1d', acc:'bandana' },
+  { id:'hacker',   name:'Хакер',     skin:'#f5d0a9', hair:'#0f172a', shirt:'#1e293b', pants:'#0f172a', acc:'glasses' },
+  { id:'robot',    name:'Робот',     skin:'#cbd5e1', hair:'#64748b', shirt:'#0ea5e9', pants:'#334155', acc:'antenna' },
+  { id:'princess', name:'Принцесса', skin:'#fde68a', hair:'#f472b6', shirt:'#ec4899', pants:'#9d174d', acc:'crown' }
+];
+function getStyle(id) { return AVATAR_STYLES.find(s => s.id === id) || AVATAR_STYLES[0]; }
+function drawAvatarPixels(ctx, s) {
+  ctx.clearRect(0, 0, 16, 22);
+  ctx.fillStyle = s.pants; ctx.fillRect(4, 17, 3, 4); ctx.fillRect(9, 17, 3, 4);
+  ctx.fillStyle = s.shirt; ctx.fillRect(4, 11, 8, 6);
+  ctx.fillStyle = s.skin;  ctx.fillRect(2, 12, 2, 4); ctx.fillRect(12, 12, 2, 4);
+  ctx.fillStyle = s.skin;  ctx.fillRect(5, 6, 6, 5);
+  ctx.fillStyle = s.hair;  ctx.fillRect(4, 4, 8, 3);
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(6, 8, 1, 1); ctx.fillRect(9, 8, 1, 1);
+  switch (s.acc) {
+    case 'helmet': ctx.fillStyle = '#94a3b8'; ctx.fillRect(4,3,8,5); ctx.fillStyle='#0f172a'; ctx.fillRect(6,7,4,1); ctx.fillStyle='#e2e8f0'; ctx.fillRect(4,3,8,1); break;
+    case 'wizardHat': ctx.fillStyle='#5b21b6'; ctx.fillRect(3,4,10,2); ctx.fillRect(5,2,6,2); ctx.fillRect(7,0,2,2); ctx.fillStyle='#facc15'; ctx.fillRect(7,3,2,1); break;
+    case 'hood': ctx.fillStyle='#166534'; ctx.fillRect(3,3,10,3); ctx.fillRect(3,6,2,4); ctx.fillRect(11,6,2,4); break;
+    case 'cross': ctx.fillStyle='#dc2626'; ctx.fillRect(7,12,2,4); ctx.fillRect(6,13,4,2); break;
+    case 'bandana': ctx.fillStyle='#dc2626'; ctx.fillRect(4,5,8,2); break;
+    case 'glasses': ctx.fillStyle='#0f172a'; ctx.fillRect(5,7,3,1); ctx.fillRect(8,7,3,1); ctx.fillRect(5,7,1,2); ctx.fillRect(10,7,1,2); ctx.fillRect(7,8,1,1); break;
+    case 'antenna': ctx.fillStyle='#64748b'; ctx.fillRect(7,1,2,3); ctx.fillStyle='#facc15'; ctx.fillRect(6,0,4,1); ctx.fillStyle='#0ea5e9'; ctx.fillRect(6,8,1,1); ctx.fillRect(9,8,1,1); ctx.fillStyle='#e2e8f0'; ctx.fillRect(5,11,6,1); break;
+    case 'crown': ctx.fillStyle='#facc15'; ctx.fillRect(4,2,8,2); ctx.fillRect(4,1,2,1); ctx.fillRect(7,1,2,1); ctx.fillRect(10,1,2,1); ctx.fillStyle='#dc2626'; ctx.fillRect(7,2,2,1); break;
+  }
+}
+const DOT_COLORS = ["#3b82f6", "#a855f7", "#ef4444", "#10b981", "#f59e0b", "#ec4899"];
+
+// ============================================================
+// 2. ИГРА: «Ледяная Королева HR» — 45 вопросов (перемешаны)
+// ============================================================
+const GAMES = {
+  hr: {
+    id: 'hr',
+    title: '❄️ Ледяная Королева HR',
+    subtitle: 'Тимбилдинг • Новый год • Для педагогов',
+    topbarTitle: 'Ледяная Королева HR • Новый год',
+    bg: 'bg_newyear_hr.jpg',
+    bossName: 'Ледяная Королева HR',
+    bossPhases: [
+      { threshold: 1.00, image: 'boss.png', filter: 'none', phrase: 'Бюджет заморожен! Никаких банкетов и премий!' },
+      { threshold: 0.75, image: 'boss.png', filter: 'saturate(1.2) hue-rotate(-20deg) brightness(1.05)', phrase: 'Хм… бюджет подтаял на четверть. Продолжайте!' },
+      { threshold: 0.50, image: 'boss.png', filter: 'saturate(1.5) hue-rotate(-45deg) brightness(0.95)', phrase: 'Аргх! Мои сосульки тают от ваших правильных ответов!' },
+      { threshold: 0.25, image: 'boss.png', filter: 'saturate(2) hue-rotate(-70deg) brightness(0.85) drop-shadow(0 0 22px #38bdf8)', phrase: 'Последний лёд… Неужели вы и правда всё знаете?!' }
+    ],
+    phrases: {
+      intro: 'Я заморозила бюджет! Чтобы разморозить его, докажите, что вы — настоящая команда профессионалов!',
+      waiting: ['Ну, кто смелый?', 'Жду ответов!', 'Сосульки не ждут!', 'Покажите, чему вы научили детей!'],
+      hit: ['Хм, убедительно!', 'Бюджет подтаял!', 'Не ожидала!', 'Кажется, лёд трещит…', 'Хороший ответ!'],
+      heal: ['Мимо!', 'Не убедили!', 'Ещё раз — и вообще отменю корпоратив!', 'Бюджет снова замёрз!', 'Нет, не то!'],
+      victory: 'Ладно… бюджет разморожен… но в следующем году я вернусь!',
+      defeat: 'Бюджет остался во льду! Праздника не будет!'
+    },
+    questions: [
+      // === ПЕРЕМЕШАННЫЕ 45 ВОПРОСОВ ===
+      { q: "Какой предмет в школе чаще всего ассоциируется с «царицей наук»?", options: ["Физика", "Химия", "Математика", "Биология"], correct: 2, hint: "Математика — «царица наук»" },
+      { q: "В каком году был впервые показан фильм «Ирония судьбы, или С лёгким паром!»?", options: ["1971", "1975", "1980", "1985"], correct: 1, hint: "Премьера — 31 декабря 1975 года" },
+      { q: "Какой документ учитель заполняет каждый урок, отмечая отсутствующих?", options: ["Журнал", "Дневник", "Конспект", "Портфолио"], correct: 0, hint: "Классный журнал" },
+      { q: "Сколько раз можно отнять от числа 100 цифру 1?", options: ["Один", "Два", "Сто", "Бесконечно"], correct: 0, hint: "После первого раза будет 99, а не 100" },
+      { q: "Какой напиток традиционно пьют на Новый год в России?", options: ["Шампанское", "Глинтвейн", "Компот", "Квас"], correct: 0, hint: "Бой курантов + бокал" },
+      { q: "Какой праздник 1 января?", options: ["Рождество", "Новый год", "День знаний", "День учителя"], correct: 1, hint: "Новый год" },
+      { q: "Как называется оценка «неудовлетворительно»?", options: ["Двойка", "Тройка", "Единица", "Пара"], correct: 0, hint: "В школе — двойка" },
+      { q: "Кто написал музыку к песне «В лесу родилась ёлочка»?", options: ["Леонид Бекман", "Пётр Чайковский", "Исаак Дунаевский", "Сергей Прокофьев"], correct: 0, hint: "Композитор-любитель, муж поэтессы" },
+      { q: "Что такое «ФИПИ»?", options: ["Федеральный институт педагогических измерений", "Фонд инноваций и проектов", "Федеральный институт повышения квалификации", "Форум интернет-педагогов"], correct: 0, hint: "Федеральный институт педагогических измерений" },
+      { q: "Что означает слово «педагог» в переводе с греческого?", options: ["Учитель", "Ведущий ребёнка", "Наставник", "Воспитатель"], correct: 1, hint: "Пайдагогос — «ведущий ребёнка»" },
+      { q: "Какая песня группы ABBA стала новогодним хитом во всём мире?", options: ["«Happy New Year»", "«Dancing Queen»", "«Mamma Mia»", "«Waterloo»"], correct: 0, hint: "Вышла в 1980 году" },
+      { q: "Какой документ регламентирует работу учителя и его нагрузку?", options: ["Трудовой договор", "Устав школы", "Расписание", "Дневник"], correct: 0, hint: "Трудовой договор" },
+      { q: "Сколько лет обычно длится начальная школа?", options: ["3 года", "4 года", "5 лет", "6 лет"], correct: 1, hint: "Начальная школа — 4 года (1–4 класс)" },
+      { q: "Какой город — официальная резиденция Деда Мороза в России?", options: ["Великий Устюг", "Вологда", "Архангельск", "Кострома"], correct: 0, hint: "Вологодская область" },
+      { q: "Какая песня считается неофициальным гимном Нового года в России?", options: ["«В лесу родилась ёлочка»", "«Новогодняя»", "«Три белых коня»", "«Снежинка»"], correct: 0, hint: "Написана в 1903 году, автор слов — Раиса Кудашева" },
+      { q: "Что учитель обычно говорит в конце урока?", options: ["«До свидания»", "«Запишите домашнее задание»", "«Все свободны»", "«Тишина в классе!»"], correct: 1, hint: "Классика школьных будней" },
+      { q: "Что такое «внеурочная деятельность»?", options: ["Домашнее задание", "Занятия после уроков по интересам", "Родительское собрание", "Педагогический совет"], correct: 1, hint: "Внеурочка — занятия во второй половине дня" },
+      { q: "Что тяжелее: килограмм мандаринов или килограмм конфет?", options: ["Мандарины", "Конфеты", "Одинаково", "Зависит от сорта"], correct: 2, hint: "Килограмм — он и есть килограмм 😉" },
+      { q: "Кто написал сказку «Снежная королева»?", options: ["Ганс Христиан Андерсен", "Братья Гримм", "Шарль Перро", "Вильгельм Гауф"], correct: 0, hint: "1844 год, Дания" },
+      { q: "Какой урок чаще всего проходит в спортивном зале?", options: ["Труд", "Физкультура", "Музыка", "ИЗО"], correct: 1, hint: "Физкультура" },
+      { q: "Какой фильм традиционно смотрят в России в Новый год?", options: ["«Ирония судьбы»", "«Титаник»", "«Аватар»", "«Матрица»"], correct: 0, hint: "С 1975 года" },
+      { q: "Что означает аббревиатура ФГОС?", options: ["Федеральный государственный образовательный стандарт", "Фонд гуманитарного образования", "Форма государственной отчётности", "Федеральный график основных событий"], correct: 0, hint: "ФГОС — федеральный государственный образовательный стандарт" },
+      { q: "В каком году в СССР официально вернули празднование Нового года?", options: ["1917", "1935", "1941", "1945"], correct: 1, hint: "Постановление ЦК ВКП(б), январь 1935" },
+      { q: "Какой цветок традиционно связывают с 8 Марта и 1 сентября?", options: ["Роза", "Тюльпан", "Хризантема", "Астра"], correct: 1, hint: "Тюльпаны — символ 1 сентября и весны" },
+      { q: "Что идёт вверх, но не движется?", options: ["Лифт", "Лестница", "Воздушный шар", "Температура"], correct: 3, hint: "Она «идёт вверх», но физически не движется" },
+      { q: "Как называется собрание всех учителей школы для обсуждения общих вопросов?", options: ["Планёрка", "Педсовет", "Семинар", "Круглый стол"], correct: 1, hint: "Педагогический совет" },
+      { q: "Кто исполняет знаменитую «Новогоднюю» («Снег кружится, летает, летает…»)?", options: ["Алла Пугачёва", "София Ротару", "Ирина Аллегрова", "Лариса Долина"], correct: 1, hint: "Позже группа «ВИА Гра» сделала кавер" },
+      { q: "Как называется перерыв в учёбе между четвертями?", options: ["Перемена", "Каникулы", "Сессия", "Выходной"], correct: 1, hint: "Каникулы" },
+      { q: "Что такое «ЕГЭ»?", options: ["Единый государственный экзамен", "Единый гуманитарный экзамен", "Ежегодный график экзаменов", "Единый городской экзамен"], correct: 0, hint: "Единый государственный экзамен" },
+      { q: "Какое «заклинание» учителя чаще всего слышат ученики перед контрольной?", options: ["«Достаём двойные листочки»", "«Закрываем учебники»", "«Тишина в классе!»", "«Я всё вижу!»"], correct: 0, hint: "Легендарная фраза" },
+      { q: "В каком году Пётр I ввёл празднование Нового года 1 января?", options: ["1699", "1700", "1725", "1812"], correct: 0, hint: "Указ от 20 декабря 1699 года, празднование с 1 января 1700" },
+      { q: "В какой песне поётся «Пять минут, пять минут — это много или мало»?", options: ["«Карнавальная ночь»", "«Ирония судьбы»", "«Чародеи»", "«Снежная сказка»"], correct: 0, hint: "Фильм Эльдара Рязанова, 1956 год" },
+      { q: "Какой предмет связан с «формулой Пифагора»?", options: ["Физика", "Геометрия", "Химия", "Биология"], correct: 1, hint: "Геометрия" },
+      { q: "Какой фрукт — символ Нового года в России?", options: ["Мандарин", "Яблоко", "Апельсин", "Груша"], correct: 0, hint: "Запах детства" },
+      { q: "Как называется документ, в котором учитель планирует уроки на год?", options: ["Конспект", "КТП (календарно-тематическое планирование)", "Журнал", "Дневник"], correct: 1, hint: "КТП — календарно-тематическое планирование" },
+      { q: "В каком году в СССР впервые прошла официальная новогодняя ёлка в Кремле?", options: ["1935", "1937", "1941", "1945"], correct: 1, hint: "Колонный зал Дома Союзов, 1937 год" },
+      { q: "Как в школе называют учителя, который отвечает за порядок в классе?", options: ["Директор", "Классный руководитель", "Завуч", "Психолог"], correct: 1, hint: "Классный руководитель" },
+      { q: "Какой праздник завершает учебный год?", options: ["1 сентября", "Последний звонок", "День учителя", "День знаний"], correct: 1, hint: "Последний звонок" },
+      { q: "Какой документ учитель любит больше всего?", options: ["Журнал", "Расписание", "Приказ о премии", "Дневник ученика"], correct: 2, hint: "Шутка, но с долей правды 😄" },
+      { q: "Какой композитор написал балет «Щелкунчик»?", options: ["Пётр Чайковский", "Сергей Рахманинов", "Игорь Стравинский", "Дмитрий Шостакович"], correct: 0, hint: "Премьера — 1892 год, Мариинский театр" },
+      { q: "Как называется учитель, который курирует методическую работу в школе?", options: ["Директор", "Завуч", "Методист", "Психолог"], correct: 2, hint: "Методист" },
+      { q: "Что такое «внеклассное мероприятие»?", options: ["Урок по расписанию", "Мероприятие вне уроков", "Домашнее задание", "Контрольная работа"], correct: 1, hint: "Мероприятие после уроков" },
+      { q: "Сколько ударов бьют куранты в Новый год?", options: ["10", "11", "12", "13"], correct: 2, hint: "Под бой курантов загадывают желание" },
+      { q: "Откуда пришла традиция наряжать ёлку на Новый год?", options: ["Из Германии", "Из Франции", "Из Англии", "Из Италии"], correct: 0, hint: "Мартин Лютер, XVI век" },
+      { q: "Какой город считается родиной Снегурочки?", options: ["Кострома", "Великий Устюг", "Вологда", "Ярославль"], correct: 0, hint: "Резиденция Снегурочки — в Костроме" },
+      { q: "Что обычно происходит в школе в конце декабря?", options: ["Новогодние ёлки", "Последний звонок", "Выпускной", "День знаний"], correct: 0, hint: "Новогодние ёлки и утренники" },
+      { q: "Что такое «Оливье»?", options: ["Салат", "Суп", "Десерт", "Напиток"], correct: 0, hint: "Главный салат новогоднего стола" },
+      { q: "Как называется главная песня фильма «Чародеи»?", options: ["«Три белых коня»", "«Снежинка»", "«Зимний сон»", "«Новогодний снег»"], correct: 0, hint: "Слова — Леонид Дербенёв, музыка — Евгений Крылатов" },
+      { q: "Сколько минут длится стандартный урок в средней школе?", options: ["35 минут", "40 минут", "45 минут", "50 минут"], correct: 2, hint: "Стандартный урок — 45 минут" },
+      { q: "Какая песня звучит в финале фильма «Ирония судьбы, или С лёгким паром!»?", options: ["«Если у вас нету тёти»", "«Мне нравится, что вы больны не мной»", "«Снежинка»", "«Я спросил у ясеня»"], correct: 0, hint: "Слова — Александр Аронов, музыка — Микаэл Таривердиев" },
+      { q: "Сколько дней в году официально отдыхают российские учителя (с учётом летних и зимних каникул)?", options: ["Около 60 дней", "Около 90 дней", "Около 120 дней", "Около 180 дней"], correct: 2, hint: "Каникулы + праздники = примерно 120 дней в году" },
+      { q: "Какой праздник отмечают учителя 5 октября?", options: ["День знаний", "День учителя", "День науки", "День студента"], correct: 1, hint: "5 октября — Всемирный день учителя" },
+      { q: "Что традиционно дарят ученики учителям 1 сентября?", options: ["Цветы", "Книги", "Глобусы", "Ручки"], correct: 0, hint: "Букеты цветов" },
+      { q: "Что такое «СОШ»?", options: ["Средняя общеобразовательная школа", "Специализированная олимпиадная школа", "Современная основная школа", "Сельская образовательная школа"], correct: 0, hint: "Средняя общеобразовательная школа" },
+      { q: "Что такое «инклюзивное образование»?", options: ["Обучение всех детей вместе, включая детей с ОВЗ", "Обучение только одарённых", "Дистанционное обучение", "Платное обучение"], correct: 0, hint: "Совместное обучение всех детей" },
+      { q: "Какой предмет изучает «окружающий мир»?", options: ["1–4 класс", "5–6 класс", "7–8 класс", "9–11 класс"], correct: 0, hint: "Начальная школа" }
+    ]
+  }
+};
+
+// ============================================================
+// 3. ПАРАМЕТРЫ URL
+// ============================================================
+function readJoinCode() {
+  try {
+    const qp = new URLSearchParams(location.search);
+    let c = (qp.get('join') || '').trim().toUpperCase();
+    if (c) return c;
+    const hp = new URLSearchParams(location.hash.replace(/^#/, ''));
+    return (hp.get('join') || '').trim().toUpperCase();
+  } catch (e) { return ''; }
+}
+const URL_JOIN_CODE = readJoinCode();
+const IS_HOST_URL = /[?&#]host=1/i.test(location.search + location.hash);
+
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 5; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+function genId() { return 'p_' + Math.random().toString(36).slice(2, 10); }
+function genMid() { return 'm_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+function isShareableUrl(url) { return url && !/^(blob:|about:|data:|javascript:)/i.test(url); }
+
+const MQTT_BROKERS = [
+  { url: 'wss://broker.emqx.io:8084/mqtt', label: 'EMQX' },
+  { url: 'wss://broker.hivemq.com:8884/mqtt', label: 'HiveMQ' },
+  { url: 'wss://mqtt.eclipseprojects.io/mqtt', label: 'Eclipse' },
+  { url: 'wss://public.cloud.shiftr.io', label: 'Shiftr', opts: { username: 'public', password: 'public' } },
+  { url: 'wss://test.mosquitto.org:8081/mqtt', label: 'Mosquitto' }
+];
+
+// ============================================================
+// 4. СОСТОЯНИЕ
+// ============================================================
+let roomCode = '';
+let players = [];
+let battleStarted = false;
+let gameFinished = false;
+let bossMaxHp = 1000;
+let bossHp = 1000;
+let dmgCorrect = 25;
+let healWrong = 15;
+let roundNumber = 0;
+let currentRound = null;
+let questionQueue = [];
+
+let gameConfig = GAMES.hr;
+let currentGameId = 'hr';
+let currentBossPhase = 0;
+let timerSeconds = 30;
+let timerRemaining = 0;
+let answerTimerId = null;
+let bossBubbleTimer = null;
+
+let mqttClients = [];
+let ntfySource = null;
+let bc = null;
+
+let myId = null, myName = '', myStyleId = null;
+let clientSelectedStyle = null;
+let clientJoined = false;
+let hostConfirmed = false;
+let lastAnsweredRoundId = null;
+let currentClientRoundId = null;
+let lastLobby = null;
+let clientNetInitialized = false;
+let joinRetryTimer = null;
+let pingTimer = null;
+let clientTimerId = null;
+let clientTimerRemaining = 0;
+
+const seenMsgIds = new Set();
+function deliverDedup(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg._mid) {
+    if (seenMsgIds.has(msg._mid)) return;
+    seenMsgIds.add(msg._mid);
+    if (seenMsgIds.size > 600) {
+      const first = seenMsgIds.values().next().value;
+      seenMsgIds.delete(first);
+    }
+  }
+  routeIncoming(msg);
+}
+
+function rnd(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+// ============================================================
+// 5. КОНФИГ ИГРЫ / ВОПРОСЫ / localStorage
+// ============================================================
+function questionsStorageKey(gameId) { return 'ny_questions_v1_' + gameId; }
+
+function getQuestionsForGame(gameId) {
+  try {
+    const raw = localStorage.getItem(questionsStorageKey(gameId));
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length > 0) return arr;
+    }
+  } catch (e) {}
+  return GAMES[gameId].questions.slice();
+}
+
+function saveQuestionsForGame(gameId, questions) {
+  localStorage.setItem(questionsStorageKey(gameId), JSON.stringify(questions));
+}
+
+function resetQuestionsForGame(gameId) {
+  localStorage.removeItem(questionsStorageKey(gameId));
+}
+
+// ============================================================
+// 6. ПИКСЕЛЬ-АРТ (фон) — fallback, скрыт
+// ============================================================
+const bgCanvas = document.getElementById('bgCanvas');
+function drawBackground() {
+  if (!bgCanvas) return;
+  const ctx = bgCanvas.getContext('2d');
+  const w = 320, h = 180;
+  bgCanvas.width = w; bgCanvas.height = h;
+  ctx.fillStyle = '#1e3a8a'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 60; i++) ctx.fillRect(Math.random() * w, Math.random() * 100, 2, 2);
+}
+
+// ============================================================
+// 7. СЕТЬ
+// ============================================================
+function topicHost(code) { return 'ny7_v1_' + code + '/toHost'; }
+function topicClients(code) { return 'ny7_v1_' + code + '/toClients'; }
+function ntfyTopic(role, code) { return 'ny7_v1_' + code + (role === 'host' ? '_toHost' : '_toClients'); }
+
+let currentRole = 'host';
+let currentCode = '';
+
+function updateNetBadge() {
+  const connectedCount = mqttClients.filter(c => c.connected).length;
+  const ntfyOk = !!ntfySource && ntfySource.readyState === 1;
+  let text = '', cls = '';
+  if (connectedCount > 0) { text = `онлайн ✓ (${connectedCount} серв.)`; cls = 'ok'; }
+  else if (ntfyOk) { text = 'онлайн ✓ (HTTPS-канал)'; cls = 'ok'; }
+  else { text = 'подключение…'; cls = 'warn'; }
+  const hb = document.getElementById('hostNetBadge');
+  if (hb) { hb.textContent = text; hb.className = 'badge ' + cls; }
+  ['clientNetBadge', 'clientNetBadge2', 'clientNetBadge3'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = text; el.className = 'badge ' + cls; }
+  });
+}
+
+function initNetwork(role, code, onMessage) {
+  currentRole = role;
+  currentCode = code;
+  window._netOnMessage = onMessage;
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    if (bc) { try { bc.close(); } catch (e) {} }
+    bc = new BroadcastChannel('ny7_v1_' + code);
+    bc.onmessage = e => deliverDedup(e.data);
+  }
+
+  if (typeof mqtt !== 'undefined') {
+    mqttClients.forEach(c => { try { c.end(true); } catch (e) {} });
+    mqttClients = [];
+    const subTopic = role === 'host' ? topicHost(code) : topicClients(code);
+    MQTT_BROKERS.forEach(br => {
+      try {
+        const opts = Object.assign({
+          clientId: 'ny7_' + role + '_' + Math.random().toString(16).slice(2, 10),
+          clean: true, connectTimeout: 7000, reconnectPeriod: 8000
+        }, br.opts || {});
+        const client = mqtt.connect(br.url, opts);
+        mqttClients.push(client);
+        client.on('connect', () => {
+          updateNetBadge();
+          client.subscribe(subTopic, { qos: 0 }, () => {
+            if (role === 'client' && clientJoined && myId) {
+              publishMsg({ type: 'JOIN', id: myId, name: myName, styleId: myStyleId });
+              if (!hostConfirmed) publishMsg({ type: 'PING', id: myId });
+            } else {
+              publishMsg({ type: 'HELLO' });
+            }
+          });
+        });
+        client.on('message', (t, payload) => {
+          try { deliverDedup(JSON.parse(payload.toString())); } catch (e) {}
+        });
+        client.on('close', updateNetBadge);
+        client.on('offline', updateNetBadge);
+        client.on('error', updateNetBadge);
+      } catch (e) {}
+    });
+  }
+
+  if (typeof EventSource !== 'undefined') {
+    try {
+      if (ntfySource) { try { ntfySource.close(); } catch (e) {} }
+      const subNtfy = role === 'host' ? ntfyTopic('host', code) : ntfyTopic('client', code);
+      ntfySource = new EventSource('https://ntfy.sh/' + subNtfy + '/sse');
+      ntfySource.onopen = () => updateNetBadge();
+      ntfySource.onmessage = ev => {
+        try {
+          const wrap = JSON.parse(ev.data);
+          if (wrap && wrap.event === 'message' && wrap.message) deliverDedup(JSON.parse(wrap.message));
+        } catch (e) {}
+      };
+      ntfySource.onerror = () => updateNetBadge();
+    } catch (e) {}
+  }
+
+  clearInterval(window._netBadgeTimer);
+  window._netBadgeTimer = setInterval(updateNetBadge, 1500);
+  updateNetBadge();
+}
+
+function publishMsg(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  msg._mid = msg._mid || genMid();
+  msg._ts = Date.now();
+  if (bc) { try { bc.postMessage(msg); } catch (e) {} }
+  const pubTopic = currentRole === 'host' ? topicClients(currentCode) : topicHost(currentCode);
+  let mqttSent = 0;
+  mqttClients.forEach(c => {
+    if (c.connected) {
+      try { c.publish(pubTopic, JSON.stringify(msg), { qos: 0 }); mqttSent++; } catch (e) {}
+    }
+  });
+  const isAnswer = msg.type === 'ANSWER';
+  if (mqttSent === 0 || (!isAnswer && msg.type !== 'STATE' && msg.type !== 'QUESTION')) {
+    try {
+      const pubNtfy = currentRole === 'host' ? ntfyTopic('host', currentCode) : ntfyTopic('client', currentCode);
+      fetch('https://ntfy.sh/' + pubNtfy, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(msg)
+      }).catch(() => {});
+    } catch (e) {}
+  }
+}
+
+function routeIncoming(msg) {
+  if (typeof window._netOnMessage === 'function') window._netOnMessage(msg);
+}
+
+// ============================================================
+// 8. QR
+// ============================================================
+function buildJoinLink() {
+  const manual = document.getElementById('qrUrlInput')?.value.trim();
+  let base = '';
+  if (manual) base = manual.split('#')[0].split('?')[0];
+  else if (isShareableUrl(location.href)) base = location.href.split('#')[0].split('?')[0];
+  else base = 'https://ваш-логин.github.io/репозиторий/';
+  return base + '?join=' + roomCode + '#join=' + roomCode;
+}
+
+function makeQrMarkup(text) {
+  if (!text) return '<div style="color:#b91c1c;font-size:12px;padding:10px;font-weight:700">Укажите ссылку</div>';
+  if (typeof qrcode === 'function') {
+    try {
+      const qr = qrcode(0, 'M');
+      qr.addData(text); qr.make();
+      return qr.createSvgTag({ cellSize: 6, margin: 4, scalable: true });
+    } catch (e) {}
+  }
+  return '<img src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=' + encodeURIComponent(text) + '" alt="QR">';
+}
+
+function refreshQr() {
+  if (!roomCode) return;
+  const url = buildJoinLink();
+  const html = makeQrMarkup(url);
+  const frame = document.getElementById('qrFrame');
+  const fsFrame = document.getElementById('qrFsFrame');
+  if (frame) frame.innerHTML = html;
+  if (fsFrame) fsFrame.innerHTML = html;
+  ['qrRoomCaption', 'qrFsCode', 'roomCodeDisplay'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = roomCode;
+  });
+  const inp = document.getElementById('qrUrlInput');
+  if (inp && !inp.value && isShareableUrl(location.href)) inp.value = location.href.split('#')[0].split('?')[0];
+}
+
+// ============================================================
+// 9. БОСС: фазы, фразы, облачко речи
+// ============================================================
+function applyBossPhase(idx) {
+  const phase = gameConfig.bossPhases[Math.min(idx, gameConfig.bossPhases.length - 1)];
+  if (!phase) return;
+  const img = document.getElementById('bossImg');
+  if (img) {
+    if (phase.image) img.src = phase.image;
+    const base = 'drop-shadow(4px 8px 0 rgba(0,0,0,.3))';
+    img.style.filter = base + ' ' + (phase.filter || 'none');
+  }
+  const lbl = document.getElementById('clientBossLabel');
+  if (lbl) lbl.textContent = 'БОСС «' + gameConfig.bossName + '»';
+}
+
+function updateBossPhase() {
+  const pct = bossHp / bossMaxHp;
+  let newPhase = 0;
+  for (let i = 0; i < gameConfig.bossPhases.length; i++) {
+    if (pct <= gameConfig.bossPhases[i].threshold) newPhase = i;
+  }
+  if (newPhase !== currentBossPhase) {
+    currentBossPhase = newPhase;
+    applyBossPhase(newPhase);
+    const ph = gameConfig.bossPhases[newPhase];
+    if (ph && ph.phrase) showBossSpeech(ph.phrase);
+  }
+}
+
+function showBossSpeech(text) {
+  if (!text) return;
+  const el = document.getElementById('bossSpeech');
+  if (el) el.textContent = text;
+
+  const bubble = document.getElementById('bossBubble');
+  if (!bubble) return;
+  bubble.textContent = text;
+  bubble.classList.add('show');
+  if (bossBubbleTimer) clearTimeout(bossBubbleTimer);
+  bossBubbleTimer = setTimeout(() => {
+    bubble.classList.remove('show');
+    bossBubbleTimer = null;
+  }, 2500);
+}
+
+// ============================================================
+// 10. ТАЙМЕР
+// ============================================================
+function stopQuestionTimer() {
+  if (answerTimerId) { clearInterval(answerTimerId); answerTimerId = null; }
+}
+
+function updateTimerDisplay() {
+  const el = document.getElementById('timerDisplay');
+  if (!el) return;
+  if (timerSeconds <= 0) {
+    el.textContent = '⏱ —';
+    el.className = 'timer-display timer-off';
+    return;
+  }
+  el.textContent = '⏱ ' + timerRemaining + 'с';
+  if (timerRemaining <= 10) el.className = 'timer-display timer-danger';
+  else el.className = 'timer-display';
+}
+
+function startQuestionTimer() {
+  stopQuestionTimer();
+  if (timerSeconds <= 0) { updateTimerDisplay(); return; }
+  timerRemaining = timerSeconds;
+  updateTimerDisplay();
+  answerTimerId = setInterval(() => {
+    timerRemaining--;
+    updateTimerDisplay();
+    if (timerRemaining <= 0) {
+      stopQuestionTimer();
+      onTimerExpired();
+    }
+  }, 1000);
+}
+
+function onTimerExpired() {
+  if (!battleStarted || gameFinished || !currentRound) return;
+  publishMsg({ type: 'TIME_UP', roundId: currentRound.id });
+  revealCorrectAnswer();
+}
+
+// ============================================================
+// 11. ХОСТ
+// ============================================================
+function setGameBg(url) {
+  const gc = document.getElementById('gameContainer');
+  if (!gc) return;
+  const img = new Image();
+  img.onload = () => gc.style.setProperty('--game-bg', `url('${url}')`);
+  img.onerror = () => gc.style.setProperty('--game-bg', `url('bg.jpg')`);
+  img.src = url;
+}
+
+function applyGameToUI() {
+  const g = gameConfig;
+  document.getElementById('topbarTitle').textContent = g.topbarTitle;
+  document.getElementById('lobbyTitle').textContent = g.title;
+  document.getElementById('lobbySubtitle').textContent = g.subtitle;
+  document.getElementById('qrFsTitle').textContent = g.title;
+  document.getElementById('roleSubtitle').textContent = g.subtitle;
+  const roleTitle = document.querySelector('.role-card h1');
+  if (roleTitle) roleTitle.textContent = g.title;
+  document.getElementById('clientBossLabel').textContent = 'БОСС «' + g.bossName + '»';
+  applyBossPhase(0);
+  showBossSpeech(g.phrases.intro);
+
+  setGameBg(g.bg || 'bg.jpg');
+}
+
+function initHost() {
+  roomCode = genCode();
+  document.getElementById('roleOverlay').classList.add('hidden');
+  document.getElementById('clientApp').classList.add('hidden');
+  document.getElementById('hostApp').classList.remove('hidden');
+
+  currentGameId = document.getElementById('cfgGame').value || 'hr';
+  gameConfig = GAMES[currentGameId];
+  timerSeconds = Math.max(0, Number(document.getElementById('cfgTimer').value) || 0);
+
+  drawBackground();
+  updateBossHpUI();
+  applyGameToUI();
+  renderLobbyPlayers();
+
+  initNetwork('host', roomCode, hostHandleIncoming);
+  refreshQr();
+  document.getElementById('lobbyOverlay').classList.remove('hidden');
+
+  clearInterval(window._hostSyncTimer);
+  window._hostSyncTimer = setInterval(() => {
+    if (!battleStarted && !gameFinished) syncLobbyBroadcast();
+  }, 2500);
+}
+
+function syncLobbyBroadcast() {
+  publishMsg({
+    type: 'LOBBY', started: battleStarted,
+    gameId: currentGameId, bossName: gameConfig.bossName,
+    players: players.map(p => ({ id: p.id, name: p.name, styleId: p.styleId }))
+  });
+}
+
+function broadcastStateUpdate() {
+  publishMsg({
+    type: 'STATE', started: battleStarted, finished: gameFinished,
+    bossHp, bossMaxHp, bossName: gameConfig.bossName, gameId: currentGameId,
+    roundId: currentRound ? currentRound.id : null,
+    playersStats: Object.fromEntries(players.map(p => [p.id, {
+      correct: p.correct, wrong: p.wrong, dealt: p.dealt, added: p.added, xp: p.xp
+    }])),
+    answeredIds: currentRound ? Array.from(currentRound.answered) : []
+  });
+}
+
+function sendCurrentQuestionToAll() {
+  if (!currentRound) return;
+  const q = currentRound.question;
+  publishMsg({
+    type: 'QUESTION', roundId: currentRound.id, qIndex: currentRound.qIndex,
+    question: { q: q.q, options: q.options },
+    bossHp, bossMaxHp, bossName: gameConfig.bossName, gameId: currentGameId,
+    timerSeconds
+  });
+}
+
+function hostHandleIncoming(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'HELLO' || msg.type === 'PING') {
+    syncLobbyBroadcast();
+    if (battleStarted || gameFinished) broadcastStateUpdate();
+    if (battleStarted && !gameFinished && currentRound) sendCurrentQuestionToAll();
+  } else if (msg.type === 'JOIN') {
+    addOrUpdatePlayer(msg);
+    publishMsg({ type: 'JOIN_ACK', id: msg.id });
+    syncLobbyBroadcast();
+    if (battleStarted || gameFinished) broadcastStateUpdate();
+    if (battleStarted && !gameFinished && currentRound) sendCurrentQuestionToAll();
+  } else if (msg.type === 'JOIN_CONFIRMED') {
+    addOrUpdatePlayer(msg);
+    publishMsg({ type: 'JOIN_ACK', id: msg.id });
+  } else if (msg.type === 'ANSWER') {
+    handleClientAnswer(msg);
+  }
+}
+
+function addOrUpdatePlayer({ id, name, styleId }) {
+  id = id || genId();
+  name = String(name || 'Участник').trim().slice(0, 28) || 'Участник';
+  const existing = players.find(p => p.id === id);
+  if (existing) {
+    existing.name = name;
+    if (styleId) existing.styleId = styleId;
+  } else {
+    const taken = new Set(players.map(p => p.styleId));
+    let sid = styleId;
+    if (!sid || taken.has(sid)) {
+      const free = AVATAR_STYLES.find(s => !taken.has(s.id));
+      sid = free ? free.id : AVATAR_STYLES[Math.floor(Math.random() * AVATAR_STYLES.length)].id;
+    }
+    players.push({ id, name, styleId: sid, correct: 0, wrong: 0, dealt: 0, added: 0, xp: 0 });
+    if (!battleStarted) playJoinSound();
+  }
+  renderLobbyPlayers();
+}
+
+function removePlayer(id) {
+  players = players.filter(p => p.id !== id);
+  if (currentRound) currentRound.answered.delete(id);
+  renderLobbyPlayers();
+  syncLobbyBroadcast();
+  if (battleStarted) broadcastStateUpdate();
+}
+
+function renderPlayers() {
+  const layer = document.getElementById('studentsLayer');
+  layer.innerHTML = '';
+  players.forEach((p, idx) => {
+    const div = document.createElement('div');
+    div.className = 'student';
+    div.id = 'student_' + p.id;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'avatar-canvas'; canvas.width = 16; canvas.height = 22;
+    drawAvatarPixels(canvas.getContext('2d'), getStyle(p.styleId));
+    const nameRow = document.createElement('div'); nameRow.className = 'name-row';
+    const dot = document.createElement('span'); dot.className = 'status-dot';
+    dot.style.background = DOT_COLORS[idx % DOT_COLORS.length];
+    const tag = document.createElement('span'); tag.className = 'name-tag'; tag.textContent = p.name;
+    nameRow.append(dot, tag); div.append(canvas, nameRow);
+    layer.appendChild(div);
+  });
+  document.getElementById('openLobbyBtn').textContent = `👥 Лобби (${players.length})`;
+}
+
+function renderLobbyPlayers() {
+  const cont = document.getElementById('lobbyPlayers');
+  cont.innerHTML = '';
+  if (players.length === 0) {
+    cont.innerHTML = '<div class="lobby-empty">Пока никто не подключился. Покажите коллегам QR и код комнаты!</div>';
+  } else {
+    players.forEach(p => {
+      const chip = document.createElement('div'); chip.className = 'lobby-chip';
+      const c = document.createElement('canvas'); c.className = 'chip-avatar'; c.width = 16; c.height = 22;
+      drawAvatarPixels(c.getContext('2d'), getStyle(p.styleId));
+      const span = document.createElement('span'); span.textContent = p.name;
+      const x = document.createElement('button'); x.className = 'chip-remove'; x.textContent = '✕';
+      x.onclick = () => removePlayer(p.id);
+      chip.append(c, span, x); cont.appendChild(chip);
+    });
+  }
+  const startBtn = document.getElementById('startBattleBtn');
+  startBtn.disabled = players.length === 0;
+  startBtn.textContent = battleStarted ? '▶ Вернуться в бой' : '▶ Начать битву';
+  renderPlayers();
+}
+
+function updateBossHpUI() {
+  document.getElementById('hpText').textContent = `HP ${bossHp} / ${bossMaxHp}`;
+  const pct = Math.max(0, Math.min(100, (bossHp / bossMaxHp) * 100));
+  const fill = document.getElementById('hpFill');
+  fill.style.width = pct + '%';
+  fill.className = 'hp-bar-fill' + (pct < 30 ? ' low' : '');
+}
+
+function spawnFloatingText(text, isHeal = false) {
+  const layer = document.getElementById('floatingLayer');
+  const bz = document.getElementById('bossZone');
+  const cont = document.getElementById('gameContainer');
+  if (!layer || !bz || !cont) return;
+  const rect = bz.getBoundingClientRect();
+  const cRect = cont.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'dmg-text' + (isHeal ? ' dmg-heal' : '');
+  el.textContent = text;
+  el.style.left = (rect.left - cRect.left + 15 + Math.random() * 80) + 'px';
+  el.style.top = (rect.top - cRect.top - 5 + Math.random() * 35) + 'px';
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 1180);
+}
+
+function shuffleQuestions() {
+  const qs = getQuestionsForGame(currentGameId);
+  questionQueue = qs.slice().sort(() => Math.random() - 0.5);
+}
+
+function nextQuestion() {
+  if (gameFinished) return;
+  if (!questionQueue.length) shuffleQuestions();
+  if (!questionQueue.length) return;
+  roundNumber++;
+  const q = questionQueue.pop();
+  const roundId = 'r_' + Date.now() + '_' + roundNumber;
+  currentRound = { id: roundId, qIndex: roundNumber, question: q, answered: new Set() };
+
+  document.querySelectorAll('.student').forEach(el => el.classList.remove('answered-correct', 'answered-wrong'));
+  document.getElementById('roundCounter').textContent = `Раунд: ${roundNumber}`;
+  document.getElementById('answeredCounter').textContent = `Ответили: 0 / ${players.length}`;
+  document.getElementById('questionText').textContent = q.q;
+
+  const row = document.getElementById('answersRow');
+  row.innerHTML = '';
+  const letters = ['A', 'B', 'C', 'D'];
+  q.options.forEach((opt, idx) => {
+    const card = document.createElement('div');
+    card.className = 'answer-card';
+    card.id = 'hostOpt_' + idx;
+    card.innerHTML = `<span class="opt-letter">${letters[idx]}</span><span>${opt}</span>`;
+    row.appendChild(card);
+  });
+
+  showBossSpeech(rnd(gameConfig.phrases.waiting));
+
+  sendCurrentQuestionToAll();
+  broadcastStateUpdate();
+  startQuestionTimer();
+}
+
+function handleClientAnswer(msg) {
+  if (!battleStarted || gameFinished || !currentRound) return;
+  if (msg.roundId !== currentRound.id) return;
+  const p = players.find(x => x.id === msg.playerId);
+  if (!p || currentRound.answered.has(p.id)) return;
+
+  currentRound.answered.add(p.id);
+  const isCorrect = Number(msg.optionIndex) === currentRound.question.correct;
+  const studentEl = document.getElementById('student_' + p.id);
+
+  if (isCorrect) {
+    p.correct++; p.dealt += dmgCorrect; p.xp += dmgCorrect;
+    bossHp = Math.max(0, bossHp - dmgCorrect);
+    playAttackSound();
+    if (studentEl) {
+      studentEl.classList.add('attacking', 'answered-correct');
+      setTimeout(() => studentEl.classList.remove('attacking'), 650);
+    }
+    spawnFloatingText(`-${dmgCorrect}`);
+    const bz = document.getElementById('bossZone');
+    bz.classList.add('damaged'); setTimeout(() => bz.classList.remove('damaged'), 420);
+    showBossSpeech(rnd(gameConfig.phrases.hit));
+  } else {
+    p.wrong++; p.added += healWrong;
+    bossHp = Math.min(9999, bossHp + healWrong);
+    playBossHealSound();
+    if (studentEl) {
+      studentEl.classList.add('hit', 'answered-wrong');
+      setTimeout(() => studentEl.classList.remove('hit'), 450);
+    }
+    spawnFloatingText(`+${healWrong} HP`, true);
+    const bz = document.getElementById('bossZone');
+    bz.classList.add('healed'); setTimeout(() => bz.classList.remove('healed'), 420);
+    showBossSpeech(rnd(gameConfig.phrases.heal));
+  }
+
+  updateBossHpUI();
+  updateBossPhase();
+  document.getElementById('answeredCounter').textContent = `Ответили: ${currentRound.answered.size} / ${players.length}`;
+
+  publishMsg({
+    type: 'ANSWER_FEEDBACK', playerId: p.id, roundId: currentRound.id,
+    isCorrect, dmg: isCorrect ? dmgCorrect : healWrong,
+    correctIndex: currentRound.question.correct
+  });
+  broadcastStateUpdate();
+
+  if (bossHp <= 0) { finishGame(true); return; }
+  if (players.length > 0 && currentRound.answered.size >= players.length) revealCorrectAnswer();
+}
+
+function revealCorrectAnswer() {
+  if (!currentRound) return;
+  stopQuestionTimer();
+  const correctIdx = currentRound.question.correct;
+  const card = document.getElementById('hostOpt_' + correctIdx);
+  if (card) card.classList.add('revealed-correct');
+  const letters = ['A', 'B', 'C', 'D'];
+  publishMsg({
+    type: 'ROUND_REVEAL', roundId: currentRound.id,
+    correctIndex: correctIdx, hint: currentRound.question.hint
+  });
+  showBossSpeech(`Верный ответ: ${letters[correctIdx]}) ${currentRound.question.options[correctIdx]} — ${currentRound.question.hint}`);
+  setTimeout(() => { if (battleStarted && !gameFinished) nextQuestion(); }, 2800);
+}
+
+function startBattle() {
+  if (players.length === 0) return;
+  bossMaxHp = Math.max(100, Number(document.getElementById('cfgMaxHp').value) || 1000);
+  bossHp = bossMaxHp;
+  dmgCorrect = Math.max(1, Number(document.getElementById('cfgDmg').value) || 25);
+  healWrong = Math.max(1, Number(document.getElementById('cfgHeal').value) || 15);
+  timerSeconds = Math.max(0, Number(document.getElementById('cfgTimer').value) || 0);
+  players.forEach(p => { p.correct=0; p.wrong=0; p.dealt=0; p.added=0; p.xp=0; });
+
+  battleStarted = true; gameFinished = false; roundNumber = 0;
+  currentBossPhase = 0;
+  applyBossPhase(0);
+  showBossSpeech(gameConfig.phrases.intro);
+
+  document.getElementById('resultsOverlay').classList.add('hidden');
+  document.getElementById('lobbyOverlay').classList.add('hidden');
+  shuffleQuestions(); updateBossHpUI(); renderPlayers(); syncLobbyBroadcast();
+  nextQuestion();
+}
+
+function finishGame(bossDefeated = true) {
+  if (gameFinished) return;
+  gameFinished = true; battleStarted = false;
+  stopQuestionTimer();
+  if (bossDefeated) playVictorySound();
+  showBossSpeech(bossDefeated ? gameConfig.phrases.victory : gameConfig.phrases.defeat);
+  publishMsg({
+    type: 'GAME_OVER', bossDefeated, bossHp, bossMaxHp,
+    playersStats: Object.fromEntries(players.map(p => [p.id, {
+      correct: p.correct, wrong: p.wrong, dealt: p.dealt, added: p.added, xp: p.xp
+    }]))
+  });
+  showResultsTable(bossDefeated);
+}
+
+function showResultsTable(bossDefeated) {
+  document.getElementById('resultsTitle').textContent =
+    bossDefeated ? `🎉 БОСС «${gameConfig.bossName}» ПОВЕРЖЕН! Итоги битвы` : '🏁 Битва завершена. Итоги';
+  document.getElementById('resultsSubtitle').textContent = `Итоговое HP босса: ${bossHp} / ${bossMaxHp}`;
+
+  const sorted = players.slice().sort((a, b) => b.dealt - a.dealt || b.correct - a.correct || a.added - b.added);
+  const tbody = document.getElementById('resultsBody');
+  tbody.innerHTML = '';
+  sorted.forEach((p, idx) => {
+    const total = p.correct + p.wrong;
+    const acc = total > 0 ? Math.round((p.correct / total) * 100) : 0;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${idx + 1}</td>
+      <td><div class="results-player-cell">
+        <canvas width="16" height="22" style="width:20px;height:28px;image-rendering:pixelated"></canvas>
+        <span>${escapeHtml(p.name)}</span>
+      </div></td>
+      <td style="color:#4ade80;font-weight:800">${p.correct}</td>
+      <td style="color:#f87171;font-weight:800">${p.wrong}</td>
+      <td style="color:#38bdf8;font-weight:800">${p.dealt}</td>
+      <td style="color:#facc15;font-weight:800">${p.added}</td>
+      <td>${acc}%</td>`;
+    drawAvatarPixels(tr.querySelector('canvas').getContext('2d'), getStyle(p.styleId));
+    tbody.appendChild(tr);
+  });
+  document.getElementById('resultsOverlay').classList.remove('hidden');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+// ============================================================
+// 12. РЕДАКТОР ВОПРОСОВ
+// ============================================================
+function openQuestionEditor() {
+  const qs = getQuestionsForGame(currentGameId);
+  document.getElementById('qeGameName').textContent = gameConfig.title;
+  document.getElementById('questionEditorText').value = JSON.stringify(qs, null, 2);
+  const note = document.getElementById('questionEditorNote');
+  note.textContent = ''; note.className = 'qe-note';
+  document.getElementById('questionEditorOverlay').classList.remove('hidden');
+}
+
+function validateQuestions(arr) {
+  if (!Array.isArray(arr) || arr.length === 0) return 'Массив вопросов пуст или не является массивом.';
+  for (let i = 0; i < arr.length; i++) {
+    const it = arr[i];
+    if (!it || typeof it !== 'object') return `Вопрос #${i+1}: не объект.`;
+    if (typeof it.q !== 'string' || !it.q.trim()) return `Вопрос #${i+1}: нет поля q.`;
+    if (!Array.isArray(it.options) || it.options.length !== 4) return `Вопрос #${i+1}: options должно содержать ровно 4 варианта.`;
+    if (!it.options.every(o => typeof o === 'string' && o.trim())) return `Вопрос #${i+1}: пустой вариант ответа.`;
+    if (!Number.isInteger(it.correct) || it.correct < 0 || it.correct > 3) return `Вопрос #${i+1}: correct должен быть 0–3.`;
+    if (typeof it.hint !== 'string') return `Вопрос #${i+1}: нет поля hint (строка).`;
+  }
+  return null;
+}
+
+function saveQuestionEditor() {
+  const note = document.getElementById('questionEditorNote');
+  let parsed;
+  try {
+    parsed = JSON.parse(document.getElementById('questionEditorText').value);
+  } catch (e) {
+    note.textContent = '❌ Ошибка JSON: ' + e.message;
+    note.className = 'qe-note';
+    return;
+  }
+  const err = validateQuestions(parsed);
+  if (err) {
+    note.textContent = '❌ ' + err;
+    note.className = 'qe-note';
+    return;
+  }
+  saveQuestionsForGame(currentGameId, parsed);
+  note.textContent = `✅ Сохранено ${parsed.length} вопросов. Применятся со следующего раунда.`;
+  note.className = 'qe-note ok';
+  questionQueue = [];
+  setTimeout(() => document.getElementById('questionEditorOverlay').classList.add('hidden'), 900);
+}
+
+function resetQuestionEditor() {
+  if (!confirm('Сбросить вопросы к стандартным? Ваши правки будут удалены.')) return;
+  resetQuestionsForGame(currentGameId);
+  const qs = getQuestionsForGame(currentGameId);
+  document.getElementById('questionEditorText').value = JSON.stringify(qs, null, 2);
+  const note = document.getElementById('questionEditorNote');
+  note.textContent = '↻ Восстановлены стандартные вопросы.';
+  note.className = 'qe-note ok';
+  questionQueue = [];
+}
+
+// ============================================================
+// 13. КЛИЕНТ
+// ============================================================
+function buildAvatarGrid(container, selectedId, takenSet, onSelect) {
+  if (!container) return;
+  container.innerHTML = '';
+  AVATAR_STYLES.forEach(st => {
+    const taken = takenSet && takenSet.has(st.id);
+    const cell = document.createElement('div');
+    cell.className = 'avatar-cell' + (taken ? ' taken' : '') + (st.id === selectedId && !taken ? ' selected' : '');
+    const c = document.createElement('canvas'); c.width = 16; c.height = 22;
+    drawAvatarPixels(c.getContext('2d'), st);
+    const label = document.createElement('div'); label.className = 'avatar-label'; label.textContent = st.name;
+    cell.append(c, label);
+    if (!taken) {
+      cell.addEventListener('click', () => {
+        container.querySelectorAll('.avatar-cell').forEach(x => x.classList.remove('selected'));
+        cell.classList.add('selected');
+        onSelect(st.id);
+      });
+    }
+    container.appendChild(cell);
+  });
+}
+
+function refreshClientGrid() {
+  const taken = new Set((lastLobby ? lastLobby.players : []).map(p => p.styleId));
+  if (taken.size >= AVATAR_STYLES.length) taken.clear();
+  if (clientSelectedStyle && taken.has(clientSelectedStyle)) clientSelectedStyle = null;
+  buildAvatarGrid(
+    document.getElementById('clientAvatarGrid'), clientSelectedStyle, taken,
+    id => { clientSelectedStyle = id; document.getElementById('clientJoinNote').textContent = ''; }
+  );
+}
+
+function showClientScreen(prefillCode) {
+  document.getElementById('roleOverlay').classList.add('hidden');
+  document.getElementById('hostApp').classList.add('hidden');
+  document.getElementById('clientApp').classList.remove('hidden');
+  if (prefillCode) {
+    document.getElementById('clientRoomCodeInput').value = prefillCode;
+    document.getElementById('clientHeaderCode').textContent = prefillCode;
+    document.getElementById('clientCodeRow').classList.add('hidden');
+    roomCode = prefillCode;
+  } else {
+    document.getElementById('clientHeaderCode').textContent = '----';
+  }
+  refreshClientGrid();
+}
+
+function initClientNetwork(code) {
+  if (clientNetInitialized && roomCode === code) {
+    publishMsg({ type: 'HELLO' });
+    return;
+  }
+  roomCode = code;
+  clientNetInitialized = true;
+  initNetwork('client', code, clientHandleIncoming);
+}
+
+function clientSend(msg) { publishMsg(msg); }
+
+function clientHandleIncoming(msg) {
+  if (!msg || typeof msg !== 'object') return;
+
+  if (msg.type === 'LOBBY') {
+    lastLobby = msg;
+    if (msg.bossName) {
+      const lbl = document.getElementById('clientBossLabel');
+      if (lbl) lbl.textContent = 'БОСС «' + msg.bossName + '»';
+    }
+    if (!clientJoined) {
+      refreshClientGrid();
+      const me = msg.players.find(p => p.id === myId);
+      if (me) confirmHostAck(me.styleId);
+    } else {
+      if (msg.players.some(p => p.id === myId)) confirmHostAck(myStyleId);
+    }
+  } else if (msg.type === 'JOIN_ACK') {
+    if (msg.id === myId) confirmHostAck(myStyleId);
+  } else if (msg.type === 'QUESTION') {
+    if (!clientJoined) return;
+    renderClientQuestion(msg);
+  } else if (msg.type === 'ANSWER_FEEDBACK') {
+    if (!clientJoined || msg.playerId !== myId) return;
+    showClientAnswerFeedback(msg);
+  } else if (msg.type === 'ROUND_REVEAL') {
+    if (!clientJoined) return;
+    stopClientTimer();
+    const fb = document.getElementById('clientFeedback');
+    if (fb && fb.classList.contains('hidden')) {
+      fb.className = 'mobile-feedback ok';
+      fb.textContent = `Правильный ответ: ${['A','B','C','D'][msg.correctIndex]}. ${msg.hint || ''}`;
+    }
+  } else if (msg.type === 'TIME_UP') {
+    if (!clientJoined) return;
+    stopClientTimer();
+  } else if (msg.type === 'STATE') {
+    if (!clientJoined) return;
+    updateClientState(msg);
+  } else if (msg.type === 'GAME_OVER') {
+    if (!clientJoined) return;
+    showClientGameOver(msg);
+  }
+}
+
+function confirmHostAck(styleId) {
+  if (hostConfirmed) return;
+  hostConfirmed = true;
+  if (styleId) myStyleId = styleId;
+  document.getElementById('clientWaitView').classList.add('hidden');
+  document.getElementById('clientBattleView').classList.remove('hidden');
+  document.getElementById('clientPlayerLabel').textContent = myName;
+  document.getElementById('clientJoinView').classList.add('hidden');
+  clearInterval(joinRetryTimer); joinRetryTimer = null;
+}
+
+function renderClientQuestion(msg) {
+  if (currentClientRoundId === msg.roundId) return;
+  currentClientRoundId = msg.roundId;
+  lastAnsweredRoundId = null;
+
+  document.getElementById('clientQuestionText').textContent = msg.question.q;
+  const answersBox = document.getElementById('clientAnswers');
+  answersBox.innerHTML = '';
+  const fb = document.getElementById('clientFeedback');
+  fb.className = 'mobile-feedback hidden';
+  fb.textContent = '';
+
+  const letters = ['A', 'B', 'C', 'D'];
+  msg.question.options.forEach((opt, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'mobile-ans-btn';
+    btn.innerHTML = `<span class="letter">${letters[idx]}</span><span>${opt}</span>`;
+    btn.onclick = () => clientAnswer(msg.roundId, idx);
+    answersBox.appendChild(btn);
+  });
+
+  startClientTimer(msg.timerSeconds);
+}
+
+function clientAnswer(roundId, optionIndex) {
+  if (lastAnsweredRoundId === roundId) return;
+  lastAnsweredRoundId = roundId;
+  document.querySelectorAll('#clientAnswers .mobile-ans-btn').forEach((b, i) => {
+    if (i === optionIndex) b.classList.add('dimmed');
+    b.disabled = true;
+  });
+  clientSend({ type: 'ANSWER', playerId: myId, roundId, optionIndex });
+}
+
+function showClientAnswerFeedback(msg) {
+  const fb = document.getElementById('clientFeedback');
+  fb.className = 'mobile-feedback ' + (msg.isCorrect ? 'ok' : 'err');
+  fb.textContent = msg.isCorrect ? `✅ Верно! Боссу −${msg.dmg} HP` : `❌ Ошибка! Боссу +${msg.dmg} HP`;
+  playClientFeedbackSound(msg.isCorrect);
+
+  document.querySelectorAll('#clientAnswers .mobile-ans-btn').forEach((b, i) => {
+    if (i === msg.correctIndex) b.classList.add('correct');
+    else if (!msg.isCorrect && b.classList.contains('dimmed')) b.classList.add('wrong');
+    b.disabled = true;
+  });
+}
+
+function updateClientState(msg) {
+  if (typeof msg.bossHp === 'number' && typeof msg.bossMaxHp === 'number') {
+    document.getElementById('clientBossHpText').textContent = `${msg.bossHp} / ${msg.bossMaxHp}`;
+    const pct = Math.max(0, Math.min(100, (msg.bossHp / msg.bossMaxHp) * 100));
+    const fill = document.getElementById('clientHpFill');
+    fill.style.width = pct + '%';
+    fill.className = 'hp-bar-fill' + (pct < 30 ? ' low' : '');
+  }
+  if (msg.bossName) {
+    const lbl = document.getElementById('clientBossLabel');
+    if (lbl) lbl.textContent = 'БОСС «' + msg.bossName + '»';
+  }
+  if (msg.playersStats && msg.playersStats[myId]) {
+    const s = msg.playersStats[myId];
+    document.getElementById('stCorrect').textContent = s.correct;
+    document.getElementById('stWrong').textContent = s.wrong;
+    document.getElementById('stDealt').textContent = s.dealt;
+    document.getElementById('stAdded').textContent = s.added;
+  }
+}
+
+function showClientGameOver(msg) {
+  stopClientTimer();
+  document.getElementById('clientQuestionBox').classList.add('hidden');
+  document.getElementById('clientGameOverBox').classList.remove('hidden');
+  document.getElementById('clientFinalLine').textContent = msg.bossDefeated
+    ? `Босс повержен! Ваш вклад: ${msg.playersStats?.[myId]?.dealt || 0} урона.`
+    : `Босс не побеждён. Ваш вклад: ${msg.playersStats?.[myId]?.dealt || 0} урона.`;
+}
+
+function startClientTimer(secs) {
+  stopClientTimer();
+  const box = document.getElementById('clientTimerBox');
+  if (!secs || secs <= 0) {
+    box.textContent = '⏱ —';
+    box.className = 'mobile-timer timer-off';
+    return;
+  }
+  clientTimerRemaining = secs;
+  const update = () => {
+    box.textContent = '⏱ ' + clientTimerRemaining + 'с';
+    box.className = 'mobile-timer' + (clientTimerRemaining <= 10 ? ' timer-danger' : '');
+  };
+  update();
+  clientTimerId = setInterval(() => {
+    clientTimerRemaining--;
+    update();
+    if (clientTimerRemaining <= 0) stopClientTimer();
+  }, 1000);
+}
+
+function stopClientTimer() {
+  if (clientTimerId) { clearInterval(clientTimerId); clientTimerId = null; }
+  const box = document.getElementById('clientTimerBox');
+  if (box) { box.textContent = '⏱ —'; box.className = 'mobile-timer timer-off'; }
+}
+
+// ============================================================
+// 14. РОЛЬ И СТАРТ
+// ============================================================
+function startAsHost() {
+  const gameId = document.getElementById('cfgGame').value || 'hr';
+  currentGameId = gameId;
+  gameConfig = GAMES[gameId];
+  initHost();
+}
+
+function startAsClient() {
+  document.getElementById('roleOverlay').classList.add('hidden');
+  showClientScreen(URL_JOIN_CODE || '');
+  if (URL_JOIN_CODE) {
+    document.getElementById('clientNameInput').focus();
+  }
+}
+
+// ============================================================
+// 15. ОБРАБОТЧИКИ
+// ============================================================
+document.getElementById('roleTeacherBtn').onclick = () => {
+  if (!IS_HOST_URL) {
+    document.getElementById('roleOverlay').classList.add('hidden');
+    document.getElementById('hostApp').classList.remove('hidden');
+    document.getElementById('lobbyOverlay').classList.remove('hidden');
+  }
+  startAsHost();
+};
+document.getElementById('roleStudentBtn').onclick = () => {
+  startAsClient();
+  if (URL_JOIN_CODE) {
+    const code = URL_JOIN_CODE;
+    document.getElementById('clientRoomCodeInput').value = code;
+    document.getElementById('clientHeaderCode').textContent = code;
+    document.getElementById('clientCodeRow').classList.add('hidden');
+    roomCode = code;
+  }
+};
+
+document.getElementById('cfgGame').onchange = (e) => {
+  const newGameId = e.target.value;
+  if (battleStarted || gameFinished) {
+    e.target.value = currentGameId;
+    alert('Смена игры недоступна во время битвы.');
+    return;
+  }
+  currentGameId = newGameId;
+  gameConfig = GAMES[newGameId];
+  bossMaxHp = Math.max(100, Number(document.getElementById('cfgMaxHp').value) || 1000);
+  bossHp = bossMaxHp;
+  currentBossPhase = 0;
+  questionQueue = [];
+  applyGameToUI();
+  updateBossHpUI();
+  broadcastStateUpdate();
+  syncLobbyBroadcast();
+};
+
+document.getElementById('cfgTimer').onchange = (e) => {
+  timerSeconds = Math.max(0, Number(e.target.value) || 0);
+};
+
+document.getElementById('startBattleBtn').onclick = () => {
+  if (players.length === 0) return;
+  startBattle();
+};
+
+document.getElementById('routineBtn').onclick = () => {
+  if (battleStarted && !gameFinished) {
+    revealCorrectAnswer();
+  } else {
+    startBattle();
+  }
+};
+
+document.getElementById('finishEarlyBtn').onclick = () => {
+  if (!battleStarted && !gameFinished) return;
+  if (!confirm('Завершить битву досрочно?')) return;
+  finishGame(bossHp <= 0);
+};
+
+document.getElementById('openLobbyBtn').onclick = () => {
+  document.getElementById('lobbyOverlay').classList.toggle('hidden');
+};
+
+document.getElementById('showQrHudBtn').onclick = () => {
+  document.getElementById('qrFullscreen').classList.remove('hidden');
+  refreshQr();
+};
+
+document.getElementById('showBigQrBtn').onclick = () => {
+  document.getElementById('qrFullscreen').classList.remove('hidden');
+  refreshQr();
+};
+
+document.getElementById('qrFsClose').onclick = () => {
+  document.getElementById('qrFullscreen').classList.add('hidden');
+};
+
+document.getElementById('qrRegenBtn').onclick = () => refreshQr();
+
+document.getElementById('copyLinkBtn').onclick = () => {
+  const url = buildJoinLink();
+  navigator.clipboard?.writeText(url).then(() => {
+    const btn = document.getElementById('copyLinkBtn');
+    const old = btn.textContent;
+    btn.textContent = '✅ Скопировано!';
+    setTimeout(() => btn.textContent = old, 1500);
+  }).catch(() => {});
+};
+
+document.getElementById('addPlayerBtn').onclick = () => {
+  document.getElementById('hostJoinName').value = '';
+  buildAvatarGrid(
+    document.getElementById('hostJoinGrid'),
+    null, new Set(players.map(p => p.styleId)),
+    id => window._hostJoinSelectedStyle = id
+  );
+  window._hostJoinSelectedStyle = null;
+  document.getElementById('hostJoinOverlay').classList.remove('hidden');
+};
+
+document.getElementById('hostJoinCancel').onclick = () => {
+  document.getElementById('hostJoinOverlay').classList.add('hidden');
+};
+
+document.getElementById('hostJoinConfirm').onclick = () => {
+  const name = document.getElementById('hostJoinName').value.trim() || 'Участник';
+  const styleId = window._hostJoinSelectedStyle || null;
+  const id = genId();
+  addOrUpdatePlayer({ id, name, styleId });
+  publishMsg({ type: 'JOIN_CONFIRMED', id, name, styleId });
+  document.getElementById('hostJoinOverlay').classList.add('hidden');
+  syncLobbyBroadcast();
+};
+
+document.getElementById('openQuestionEditorBtn').onclick = openQuestionEditor;
+document.getElementById('questionEditorCancel').onclick = () => {
+  document.getElementById('questionEditorOverlay').classList.add('hidden');
+};
+document.getElementById('questionEditorSave').onclick = saveQuestionEditor;
+document.getElementById('questionEditorReset').onclick = resetQuestionEditor;
+
+document.getElementById('backToLobbyBtn').onclick = () => {
+  document.getElementById('resultsOverlay').classList.add('hidden');
+  document.getElementById('lobbyOverlay').classList.remove('hidden');
+  gameFinished = false; battleStarted = false;
+  players.forEach(p => { p.correct=0; p.wrong=0; p.dealt=0; p.added=0; p.xp=0; });
+  renderLobbyPlayers();
+  syncLobbyBroadcast();
+};
+
+document.getElementById('restartBattleBtn').onclick = () => {
+  document.getElementById('resultsOverlay').classList.add('hidden');
+  startBattle();
+};
+
+// ---- клиент: кнопка «В бой!»
+document.getElementById('clientJoinBtn').onclick = () => {
+  const note = document.getElementById('clientJoinNote');
+  note.textContent = '';
+  let code = (document.getElementById('clientRoomCodeInput').value || '').trim().toUpperCase();
+  if (!code) code = URL_JOIN_CODE;
+  if (code.length !== 5) {
+    note.textContent = 'Введите код комнаты из 5 символов.';
+    return;
+  }
+  const name = (document.getElementById('clientNameInput').value || '').trim().slice(0, 28);
+  if (!name) {
+    note.textContent = 'Введите имя.';
+    return;
+  }
+  if (!clientSelectedStyle) {
+    note.textContent = 'Выберите персонажа.';
+    return;
+  }
+  myId = myId || genId();
+  myName = name;
+  myStyleId = clientSelectedStyle;
+  clientJoined = true;
+
+  document.getElementById('clientJoinView').classList.add('hidden');
+  document.getElementById('clientWaitView').classList.remove('hidden');
+  document.getElementById('clientHello').textContent = `Привет, ${name}!`;
+  document.getElementById('clientWaitText').textContent = 'Отправляем заявку ведущему…';
+  const cw = document.getElementById('clientWaitAvatar');
+  if (cw) drawAvatarPixels(cw.getContext('2d'), getStyle(myStyleId));
+
+  initClientNetwork(code);
+  setTimeout(() => {
+    publishMsg({ type: 'JOIN', id: myId, name: myName, styleId: myStyleId });
+    publishMsg({ type: 'PING', id: myId });
+  }, 600);
+
+  clearInterval(joinRetryTimer);
+  joinRetryTimer = setInterval(() => {
+    if (hostConfirmed) { clearInterval(joinRetryTimer); joinRetryTimer = null; return; }
+    publishMsg({ type: 'JOIN', id: myId, name: myName, styleId: myStyleId });
+    publishMsg({ type: 'PING', id: myId });
+  }, 2000);
+};
+
+document.getElementById('clientRetryBtn').onclick = () => {
+  publishMsg({ type: 'JOIN', id: myId, name: myName, styleId: myStyleId });
+  publishMsg({ type: 'PING', id: myId });
+  document.getElementById('clientWaitText').textContent = 'Повторно отправляем заявку…';
+};
+
+// ---- авто-определение роли по URL
+(function autoStart() {
+  if (URL_JOIN_CODE) {
+    document.getElementById('roleOverlay').classList.add('hidden');
+    showClientScreen(URL_JOIN_CODE);
+    document.getElementById('clientRoomCodeInput').value = URL_JOIN_CODE;
+    document.getElementById('clientHeaderCode').textContent = URL_JOIN_CODE;
+    document.getElementById('clientCodeRow').classList.add('hidden');
+    roomCode = URL_JOIN_CODE;
+  }
+})();
+</script>
+</body>
+</html>
